@@ -407,11 +407,40 @@ def apply_custom_styles():
         <style>
         [data-testid="stAppViewContainer"] {
             background: linear-gradient(135deg, #f8fafc 0%, #edf4ff 100%);
+            color: #1e293b;
         }
         [data-testid="stMain"] .block-container {
             max-width: 1400px;
             padding-top: 2rem;
             padding-bottom: 3rem;
+        }
+        [data-testid="stMarkdownContainer"] p,
+        [data-testid="stWidgetLabel"] p,
+        [data-testid="stCaptionContainer"] p,
+        [data-testid="stSidebar"] {
+            color: #334155 !important;
+        }
+        [data-testid="stCaptionContainer"] p {
+            font-size: 0.95rem;
+        }
+        [data-testid="stTextInput"] input,
+        [data-testid="stNumberInput"] input,
+        [data-testid="stDateInput"] input,
+        [data-testid="stTimeInput"] input,
+        [data-testid="stTextArea"] textarea {
+            color: #172033 !important;
+            background-color: #ffffff !important;
+            border: 1px solid #94a3b8 !important;
+        }
+        [data-testid="stTextInput"] input::placeholder,
+        [data-testid="stTextArea"] textarea::placeholder {
+            color: #64748b !important;
+            opacity: 1;
+        }
+        [data-baseweb="select"] > div {
+            color: #172033;
+            background-color: #ffffff;
+            border-color: #94a3b8;
         }
         h1 {
             color: #16345c;
