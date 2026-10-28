@@ -367,9 +367,7 @@ def render_advisor_page(students):
         status, study_hours, work_hours, total_hours, _ = assess_student(student, activities)
         rows.append(
             {
-                "Trạng thái": {"Đỏ": "🔴 Đỏ", "Vàng": "🟡 Vàng", "Xanh": "🟢 Xanh"}[
-                    status
-                ],
+                "Trạng thái": status,
                 "Sinh viên": student["full_name"],
                 "MSSV": student["student_id"],
                 "Mã ngành": student["major_code"],
@@ -392,8 +390,7 @@ def render_advisor_page(students):
         status, _, _, _, warnings = assess_student(student, activities)
         if status != "Xanh" or student["current_gpa"] < student["target_gpa"]:
             with st.expander(
-                f"{'🔴' if status == 'Đỏ' else '🟡'} "
-                f"{student['full_name']} ({student['student_id']})"
+                f"{status} · {student['full_name']} ({student['student_id']})"
             ):
                 for warning in warnings:
                     st.write(f"- {warning}")
@@ -503,12 +500,12 @@ def apply_custom_styles():
 def main():
     st.set_page_config(
         page_title="Quản lý thời gian học tập",
-        page_icon="📚",
+        page_icon="",
         layout="wide",
     )
     apply_custom_styles()
     initialize_database()
-    st.title("📚 Quản lý thời gian học tập")
+    st.title("Quản lý thời gian học tập")
     st.caption("Lập kế hoạch học tập, cân bằng hoạt động và theo dõi tiến độ.")
 
     students = load_students()
