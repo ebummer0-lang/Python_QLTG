@@ -1,0 +1,34 @@
+CHỦ ĐỀ: TRANG WEB HỖ TRỢ SINH VIÊN QUẢN LÝ THỜI GIAN HỌC VÀ HOẠT ĐỘNG NGOÀI GIỜ
+Mục tiêu
+Giúp sinh viên lên kế hoạch học tập hợp lí trong ngày, tuần, tháng.
+Tránh tình trạng điểm kém, trượt môn.
+Giúp cố vấn học tập dễ dàng theo dõi tình trạng của sinh viên
+Tích hợp kĩ năng lập trình đã học vào sản phẩm thực tế.
+
+Chức năng
+Sinh viên đăng ký tài khoản (bao gồm tên, mssv, mã ngành)
+Nhập thời gian biểu (giờ học và hoạt động ngoài giờ học, mục tiêu học tập)
+Trang web có thể truy cập thông tin về số tín chỉ, ngày học, giờ làm thêm để so sánh đánh giá sự phù hợp trong thời gian biểu.
+Cố vấn học tập dựa trên phân tích của trang web để gửi gợi ý về việc sắp xếp thời gian cho sinh viên.
+Trang web đánh dấu sinh viên theo màu (VD: sinh viên có kết quả thấp mà dành thời gian nhiều->đỏ)
+
+## Chạy ứng dụng Streamlit
+
+Yêu cầu Python 3.10 trở lên.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Ứng dụng cung cấp hai chế độ:
+
+- **Sinh viên:** tạo hồ sơ bằng họ tên, MSSV, mã ngành; nhập tín chỉ, GPA,
+  mục tiêu học tập và thời gian biểu theo ngày. Có thể xem lịch theo tuần/tháng,
+  theo dõi số giờ tự học/làm thêm và xóa hoạt động.
+- **Cố vấn học tập:** xem bảng tổng hợp lịch tuần của sinh viên, trạng thái màu
+  và các gợi ý trao đổi dựa trên GPA, tín chỉ và thời gian đã nhập.
+
+Dữ liệu được lưu cục bộ trong `student_planner.db` cùng thư mục với `app.py`.
+Đây là bản mẫu học tập: chưa có đăng nhập/phân quyền và việc đánh giá dựa trên
+dữ liệu do người dùng nhập, không phải kết nối với hệ thống đào tạo.
