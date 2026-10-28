@@ -165,7 +165,7 @@ def render_student_registration():
 
 
 def render_schedule(student):
-    st.subheader("Thêm vào thời gian biểu")
+    st.subheader("Thêm hoạt động")
     with st.form("add_activity", clear_on_submit=True):
         activity_date = st.date_input("Ngày", value=date.today())
         category = st.selectbox("Loại hoạt động", ACTIVITY_TYPES)
@@ -219,15 +219,58 @@ def render_schedule(student):
         st.rerun()
 
 
+def build_weekly_schedule(activities, start_date, end_date):
+    days = [
+        start_date + timedelta(days=offset)
+        for offset in range((end_date - start_date).days + 1)
+    ]
+    time_slots = sorted(
+        {(item["start_time"], item["end_time"]) for item in activities}
+    )
+    day_columns = {
+        day.isoformat(): f"T{day.isoweekday()} · {day:%d/%m}" for day in days
+    }
+    activity_cells = {}
+    for item in activities:
+        key = (
+            item["activity_date"],
+            item["start_time"],
+            item["end_time"],
+        )
+        activity_cells.setdefault(key, []).append(
+            f"{item['title']}\n{item['category']}"
+        )
+
+    rows = []
+    for start_time, end_time in time_slots:
+        row = {"Khung giờ": f"{start_time}–{end_time}"}
+        for day in days:
+            row[day_columns[day.isoformat()]] = "\n".join(
+                activity_cells.get((day.isoformat(), start_time, end_time), [])
+            )
+        rows.append(row)
+    return rows
+
+
 def render_schedule_list(student, start_date, end_date):
     activities = load_activities(student["student_id"], start_date, end_date)
-    st.subheader(f"Lịch từ {start_date:%d/%m/%Y} đến {end_date:%d/%m/%Y}")
+    is_week = (end_date - start_date).days == 6
+    if is_week:
+        st.subheader("Thời khóa biểu trong tuần")
+        st.caption(
+            f"Tuần {start_date:%d/%m}–{end_date:%d/%m/%Y} · "
+            "Mỗi dòng là một khung giờ, mỗi cột là một ngày."
+        )
+    else:
+        st.subheader(f"Lịch từ {start_date:%d/%m/%Y} đến {end_date:%d/%m/%Y}")
     if not activities:
         st.info("Chưa có hoạt động nào trong khoảng thời gian này.")
         return activities
 
-    st.dataframe(
-        [
+    if is_week:
+        schedule_rows = build_weekly_schedule(activities, start_date, end_date)
+    else:
+        schedule_rows = [
             {
                 "Ngày": datetime.strptime(item["activity_date"], "%Y-%m-%d").strftime(
                     "%d/%m/%Y"
@@ -237,10 +280,8 @@ def render_schedule_list(student, start_date, end_date):
                 "Hoạt động": item["title"],
             }
             for item in activities
-        ],
-        use_container_width=True,
-        hide_index=True,
-    )
+        ]
+    st.dataframe(schedule_rows, use_container_width=True, hide_index=True)
     delete_options = {
         f"{item['activity_date']} | {item['start_time']} | {item['title']}": item["id"]
         for item in activities
@@ -360,12 +401,83 @@ def render_advisor_page(students):
                     st.write(f"**Mục tiêu:** {student['learning_goal']}")
 
 
+def apply_custom_styles():
+    st.markdown(
+        """
+        <style>
+        [data-testid="stAppViewContainer"] {
+            background: linear-gradient(135deg, #f8fafc 0%, #edf4ff 100%);
+        }
+        [data-testid="stMain"] .block-container {
+            max-width: 1400px;
+            padding-top: 2rem;
+            padding-bottom: 3rem;
+        }
+        h1 {
+            color: #16345c;
+            font-weight: 800;
+            letter-spacing: -0.035em;
+        }
+        h2, h3 {
+            color: #23466f;
+            font-weight: 700;
+        }
+        [data-testid="stSidebar"] {
+            background: #f1f5fb;
+            border-right: 1px solid #dce6f2;
+        }
+        [data-testid="stMetric"] {
+            background: #ffffff;
+            border: 1px solid #e1eaf4;
+            border-radius: 14px;
+            padding: 1rem 1.1rem;
+            box-shadow: 0 5px 18px rgba(31, 65, 108, 0.06);
+        }
+        [data-testid="stForm"] {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid #e1eaf4;
+            border-radius: 16px;
+            padding: 1.25rem;
+            box-shadow: 0 8px 24px rgba(31, 65, 108, 0.05);
+        }
+        [data-testid="stDataFrame"] {
+            border: 1px solid #e1eaf4;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 5px 18px rgba(31, 65, 108, 0.05);
+        }
+        div.stButton > button,
+        div.stFormSubmitButton > button {
+            border: 0;
+            border-radius: 10px;
+            color: #ffffff;
+            background: linear-gradient(135deg, #2563eb, #3978e8);
+            font-weight: 600;
+            transition: transform 120ms ease, box-shadow 120ms ease;
+        }
+        div.stButton > button:hover,
+        div.stFormSubmitButton > button:hover {
+            color: #ffffff;
+            background: linear-gradient(135deg, #1d4ed8, #2563eb);
+            box-shadow: 0 5px 14px rgba(37, 99, 235, 0.22);
+            transform: translateY(-1px);
+        }
+        [data-testid="stAlert"] {
+            border-radius: 12px;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def main():
     st.set_page_config(
         page_title="Quản lý thời gian học tập",
         page_icon="📚",
         layout="wide",
     )
+    apply_custom_styles()
     initialize_database()
     st.title("📚 Quản lý thời gian học tập")
     st.caption("Lập kế hoạch học tập, cân bằng hoạt động và theo dõi tiến độ.")
