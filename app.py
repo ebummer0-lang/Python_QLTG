@@ -402,20 +402,42 @@ def apply_custom_styles():
     st.markdown(
         """
         <style>
+        :root {
+            color-scheme: dark;
+        }
+        body {
+            color: #f8fafc;
+        }
         [data-testid="stAppViewContainer"] {
-            background: linear-gradient(135deg, #f8fafc 0%, #edf4ff 100%);
-            color: #1e293b;
+            background: linear-gradient(135deg, #1a090c 0%, #111114 48%, #1b1608 100%);
+            color: #f8fafc;
+        }
+        [data-testid="stHeader"] {
+            background: transparent;
         }
         [data-testid="stMain"] .block-container {
             max-width: 1400px;
             padding-top: 2rem;
             padding-bottom: 3rem;
         }
+        [data-testid="stMarkdownContainer"],
         [data-testid="stMarkdownContainer"] p,
+        [data-testid="stWidgetLabel"],
         [data-testid="stWidgetLabel"] p,
+        [data-testid="stCaptionContainer"],
         [data-testid="stCaptionContainer"] p,
-        [data-testid="stSidebar"] {
-            color: #334155 !important;
+        [data-testid="stSidebar"],
+        [data-testid="stAlert"],
+        [data-testid="stAlert"] p,
+        [data-testid="stMetricLabel"],
+        [data-testid="stMetricValue"],
+        [data-testid="stMetricDelta"] {
+            color: #f8fafc !important;
+        }
+        [data-testid="stRadio"] label,
+        [data-testid="stCheckbox"] label,
+        [data-testid="stExpander"] summary {
+            color: #f8fafc !important;
         }
         [data-testid="stCaptionContainer"] p {
             font-size: 0.95rem;
@@ -425,9 +447,9 @@ def apply_custom_styles():
         [data-testid="stDateInput"] input,
         [data-testid="stTimeInput"] input,
         [data-testid="stTextArea"] textarea {
-            color: #172033 !important;
+            color: #1f1720 !important;
             background-color: #ffffff !important;
-            border: 1px solid #94a3b8 !important;
+            border: 1px solid #facc15 !important;
         }
         [data-testid="stTextInput"] input::placeholder,
         [data-testid="stTextArea"] textarea::placeholder {
@@ -435,60 +457,83 @@ def apply_custom_styles():
             opacity: 1;
         }
         [data-baseweb="select"] > div {
-            color: #172033;
-            background-color: #ffffff;
-            border-color: #94a3b8;
+            color: #f8fafc;
+            background-color: #2b2021;
+            border-color: #facc15;
+        }
+        [data-baseweb="select"] input {
+            color: #f8fafc !important;
+        }
+        [data-baseweb="popover"],
+        [data-baseweb="menu"],
+        [role="listbox"] {
+            color: #f8fafc;
+            background-color: #211a1b;
+        }
+        [data-baseweb="popover"] * {
+            color: #f8fafc !important;
+        }
+        [role="option"] {
+            color: #f8fafc;
         }
         h1 {
-            color: #16345c;
+            color: #fff7ed;
             font-weight: 800;
             letter-spacing: -0.035em;
+            background: linear-gradient(90deg, #ffffff 0%, #fde68a 52%, #fca5a5 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
         h2, h3 {
-            color: #23466f;
+            color: #fff7ed;
             font-weight: 700;
+            border-left: 3px solid #facc15;
+            padding-left: 0.55rem;
         }
         [data-testid="stSidebar"] {
-            background: #f1f5fb;
-            border-right: 1px solid #dce6f2;
+            background: linear-gradient(180deg, #2a1014 0%, #171417 58%, #29200d 100%);
+            border-right: 1px solid rgba(250, 204, 21, 0.35);
         }
         [data-testid="stMetric"] {
-            background: #ffffff;
-            border: 1px solid #e1eaf4;
+            background: linear-gradient(145deg, #2a1719, #201b16);
+            border: 1px solid rgba(250, 204, 21, 0.35);
             border-radius: 14px;
             padding: 1rem 1.1rem;
-            box-shadow: 0 5px 18px rgba(31, 65, 108, 0.06);
+            box-shadow: 0 5px 18px rgba(0, 0, 0, 0.2);
         }
         [data-testid="stForm"] {
-            background: rgba(255, 255, 255, 0.9);
-            border: 1px solid #e1eaf4;
+            background: linear-gradient(145deg, rgba(42, 23, 25, 0.96), rgba(31, 27, 22, 0.96));
+            border: 1px solid rgba(250, 204, 21, 0.3);
             border-radius: 16px;
             padding: 1.25rem;
-            box-shadow: 0 8px 24px rgba(31, 65, 108, 0.05);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
         }
         [data-testid="stDataFrame"] {
-            border: 1px solid #e1eaf4;
+            border: 1px solid rgba(250, 204, 21, 0.35);
             border-radius: 14px;
             overflow: hidden;
-            box-shadow: 0 5px 18px rgba(31, 65, 108, 0.05);
+            box-shadow: 0 5px 18px rgba(0, 0, 0, 0.2);
         }
         div.stButton > button,
         div.stFormSubmitButton > button {
-            border: 0;
+            border: 1px solid rgba(253, 230, 138, 0.55);
             border-radius: 10px;
             color: #ffffff;
-            background: linear-gradient(135deg, #2563eb, #3978e8);
+            background: linear-gradient(120deg, #991b1b 0%, #b91c1c 52%, #b45309 100%);
             font-weight: 600;
             transition: transform 120ms ease, box-shadow 120ms ease;
         }
         div.stButton > button:hover,
         div.stFormSubmitButton > button:hover {
             color: #ffffff;
-            background: linear-gradient(135deg, #1d4ed8, #2563eb);
-            box-shadow: 0 5px 14px rgba(37, 99, 235, 0.22);
+            background: linear-gradient(120deg, #7f1d1d 0%, #991b1b 52%, #92400e 100%);
+            box-shadow: 0 5px 14px rgba(220, 38, 38, 0.25);
             transform: translateY(-1px);
         }
         [data-testid="stAlert"] {
+            color: #f8fafc !important;
+            background: linear-gradient(120deg, rgba(127, 29, 29, 0.72), rgba(120, 53, 15, 0.65));
+            border: 1px solid rgba(253, 230, 138, 0.4);
             border-radius: 12px;
         }
         </style>
