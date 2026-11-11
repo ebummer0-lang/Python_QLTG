@@ -281,7 +281,7 @@ def render_schedule_list(student, start_date, end_date):
             }
             for item in activities
         ]
-    st.dataframe(schedule_rows, use_container_width=True, hide_index=True)
+    st.dataframe(schedule_rows, width="stretch", hide_index=True)
     delete_options = {
         f"{item['activity_date']} | {item['start_time']} | {item['title']}": item["id"]
         for item in activities
@@ -382,7 +382,7 @@ def render_advisor_page(students):
         f"Tổng hợp lịch tuần {start_date:%d/%m}–{end_date:%d/%m}. "
         "Màu sắc là gợi ý sàng lọc, không thay thế đánh giá của cố vấn."
     )
-    st.dataframe(rows, use_container_width=True, hide_index=True)
+    st.dataframe(rows, width="stretch", hide_index=True)
 
     st.subheader("Gợi ý trao đổi")
     for student in students:
