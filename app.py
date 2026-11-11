@@ -475,57 +475,63 @@ def apply_custom_styles():
             color: #292524;
         }
         h1 {
-            color: #991b1b;
+            color: #963b35;
             font-weight: 800;
             letter-spacing: -0.035em;
-            background: linear-gradient(90deg, #991b1b 0%, #b91c1c 52%, #b45309 100%);
+            background: linear-gradient(90deg, #963b35 0%, #b4432d 52%, #a14a22 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
         h2, h3 {
-            color: #7f1d1d;
+            color: #843b32;
             font-weight: 700;
-            border-left: 3px solid #facc15;
+            border-left: 3px solid #e8a24a;
             padding-left: 0.55rem;
         }
         [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #fff7f7 0%, #ffffff 58%, #fffbea 100%);
-            border-right: 1px solid rgba(185, 28, 28, 0.18);
+            background: linear-gradient(180deg, #fff7f5 0%, #ffffff 58%, #fff8f1 100%);
+            border-right: 1px solid rgba(164, 71, 48, 0.16);
         }
         [data-testid="stMetric"] {
-            background: linear-gradient(145deg, #ffffff, #fffaf0);
-            border: 1px solid rgba(250, 204, 21, 0.55);
+            background: linear-gradient(145deg, #ffffff, #fff8f1);
+            border: 1px solid rgba(232, 162, 74, 0.42);
             border-radius: 14px;
             padding: 1rem 1.1rem;
-            box-shadow: 0 5px 18px rgba(127, 29, 29, 0.06);
+            box-shadow: 0 5px 18px rgba(132, 59, 50, 0.06);
         }
         [data-testid="stForm"] {
-            background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 251, 240, 0.98));
-            border: 1px solid rgba(185, 28, 28, 0.16);
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 248, 243, 0.98));
+            border: 1px solid rgba(164, 71, 48, 0.14);
             border-radius: 16px;
             padding: 1.25rem;
-            box-shadow: 0 8px 24px rgba(127, 29, 29, 0.06);
+            box-shadow: 0 8px 24px rgba(132, 59, 50, 0.06);
         }
         [data-testid="stDataFrame"] {
-            border: 1px solid rgba(185, 28, 28, 0.18);
+            border: 1px solid rgba(164, 71, 48, 0.16);
             border-radius: 14px;
             overflow: hidden;
-            box-shadow: 0 5px 18px rgba(127, 29, 29, 0.06);
+            box-shadow: 0 5px 18px rgba(132, 59, 50, 0.06);
         }
         div.stButton > button,
         div.stFormSubmitButton > button {
-            border: 1px solid rgba(253, 230, 138, 0.55);
+            border: 1px solid rgba(255, 221, 190, 0.65);
             border-radius: 10px;
-            color: #ffffff;
-            background: linear-gradient(120deg, #991b1b 0%, #b91c1c 52%, #a16207 100%);
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff;
+            background: linear-gradient(120deg, #963b35 0%, #b4432d 52%, #a14a22 100%);
             font-weight: 600;
             transition: transform 120ms ease, box-shadow 120ms ease;
         }
+        div.stButton > button *,
+        div.stFormSubmitButton > button * {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff;
+        }
         div.stButton > button:hover,
         div.stFormSubmitButton > button:hover {
-            color: #ffffff;
-            background: linear-gradient(120deg, #7f1d1d 0%, #991b1b 52%, #854d0e 100%);
-            box-shadow: 0 5px 14px rgba(220, 38, 38, 0.25);
+            color: #ffffff !important;
+            background: linear-gradient(120deg, #84332e 0%, #9f3c2a 52%, #8f3f1e 100%);
+            box-shadow: 0 5px 14px rgba(164, 71, 48, 0.2);
             transform: translateY(-1px);
         }
         [data-testid="stAlert"] {
@@ -534,8 +540,8 @@ def apply_custom_styles():
         }
         [data-testid="stAlert"] [data-testid="stAlertContainer"] {
             color: #ffffff !important;
-            background: linear-gradient(120deg, #991b1b 0%, #b91c1c 52%, #a16207 100%) !important;
-            border: 1px solid rgba(253, 230, 138, 0.65);
+            background: linear-gradient(120deg, #963b35 0%, #b4432d 52%, #a14a22 100%) !important;
+            border: 1px solid rgba(255, 221, 190, 0.65);
             border-radius: 12px;
         }
         [data-testid="stAlert"] [data-testid="stMarkdownContainer"],
