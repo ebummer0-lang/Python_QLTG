@@ -529,12 +529,21 @@ def apply_custom_styles():
             transform: translateY(-1px);
         }
         [data-testid="stAlert"] {
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        [data-testid="stAlert"] [data-testid="stAlertContainer"] {
             color: #ffffff !important;
-            background: linear-gradient(120deg, #991b1b 0%, #b91c1c 52%, #a16207 100%);
+            background: linear-gradient(120deg, #991b1b 0%, #b91c1c 52%, #a16207 100%) !important;
             border: 1px solid rgba(253, 230, 138, 0.65);
             border-radius: 12px;
         }
-        [data-testid="stAlert"] * {
+        [data-testid="stAlert"] [data-testid="stMarkdownContainer"],
+        [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p,
+        [data-testid="stAlert"] [data-testid="stAlertContentInfo"],
+        [data-testid="stAlert"] [data-testid="stAlertContentWarning"],
+        [data-testid="stAlert"] [data-testid="stAlertContentError"],
+        [data-testid="stAlert"] [data-testid="stAlertContentSuccess"] {
             color: #ffffff !important;
         }
         </style>
