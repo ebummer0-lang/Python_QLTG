@@ -517,25 +517,25 @@ def apply_custom_styles():
             border: 1px solid rgba(253, 230, 138, 0.55);
             border-radius: 10px;
             color: #ffffff;
-            background: linear-gradient(120deg, #991b1b 0%, #b91c1c 52%, #b45309 100%);
+            background: linear-gradient(120deg, #991b1b 0%, #b91c1c 52%, #a16207 100%);
             font-weight: 600;
             transition: transform 120ms ease, box-shadow 120ms ease;
         }
         div.stButton > button:hover,
         div.stFormSubmitButton > button:hover {
             color: #ffffff;
-            background: linear-gradient(120deg, #7f1d1d 0%, #991b1b 52%, #92400e 100%);
+            background: linear-gradient(120deg, #7f1d1d 0%, #991b1b 52%, #854d0e 100%);
             box-shadow: 0 5px 14px rgba(220, 38, 38, 0.25);
             transform: translateY(-1px);
         }
         [data-testid="stAlert"] {
-            color: #292524 !important;
-            background: linear-gradient(120deg, #fff5f5, #fffbea);
-            border: 1px solid rgba(185, 28, 28, 0.2);
+            color: #ffffff !important;
+            background: linear-gradient(120deg, #991b1b 0%, #b91c1c 52%, #a16207 100%);
+            border: 1px solid rgba(253, 230, 138, 0.65);
             border-radius: 12px;
         }
-        [data-testid="stAlert"] p {
-            color: #292524 !important;
+        [data-testid="stAlert"] * {
+            color: #ffffff !important;
         }
         </style>
         """,
