@@ -403,17 +403,17 @@ def apply_custom_styles():
         """
         <style>
         :root {
-            color-scheme: dark;
+            color-scheme: light;
         }
         body {
-            color: #f8fafc;
+            color: #292524;
         }
         [data-testid="stAppViewContainer"] {
-            background: linear-gradient(135deg, #1a090c 0%, #111114 48%, #1b1608 100%);
-            color: #f8fafc;
+            background: linear-gradient(120deg, #fffafa 0%, #ffffff 52%, #fffdf5 100%);
+            color: #292524;
         }
         [data-testid="stHeader"] {
-            background: transparent;
+            background: rgba(255, 255, 255, 0.88);
         }
         [data-testid="stMain"] .block-container {
             max-width: 1400px;
@@ -427,17 +427,15 @@ def apply_custom_styles():
         [data-testid="stCaptionContainer"],
         [data-testid="stCaptionContainer"] p,
         [data-testid="stSidebar"],
-        [data-testid="stAlert"],
-        [data-testid="stAlert"] p,
         [data-testid="stMetricLabel"],
         [data-testid="stMetricValue"],
         [data-testid="stMetricDelta"] {
-            color: #f8fafc !important;
+            color: #292524 !important;
         }
         [data-testid="stRadio"] label,
         [data-testid="stCheckbox"] label,
         [data-testid="stExpander"] summary {
-            color: #f8fafc !important;
+            color: #292524 !important;
         }
         [data-testid="stCaptionContainer"] p {
             font-size: 0.95rem;
@@ -457,62 +455,62 @@ def apply_custom_styles():
             opacity: 1;
         }
         [data-baseweb="select"] > div {
-            color: #f8fafc;
-            background-color: #2b2021;
+            color: #292524;
+            background-color: #ffffff;
             border-color: #facc15;
         }
         [data-baseweb="select"] input {
-            color: #f8fafc !important;
+            color: #292524 !important;
         }
         [data-baseweb="popover"],
         [data-baseweb="menu"],
         [role="listbox"] {
-            color: #f8fafc;
-            background-color: #211a1b;
+            color: #292524;
+            background-color: #ffffff;
         }
         [data-baseweb="popover"] * {
-            color: #f8fafc !important;
+            color: #292524 !important;
         }
         [role="option"] {
-            color: #f8fafc;
+            color: #292524;
         }
         h1 {
-            color: #fff7ed;
+            color: #991b1b;
             font-weight: 800;
             letter-spacing: -0.035em;
-            background: linear-gradient(90deg, #ffffff 0%, #fde68a 52%, #fca5a5 100%);
+            background: linear-gradient(90deg, #991b1b 0%, #b91c1c 52%, #b45309 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
         h2, h3 {
-            color: #fff7ed;
+            color: #7f1d1d;
             font-weight: 700;
             border-left: 3px solid #facc15;
             padding-left: 0.55rem;
         }
         [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #2a1014 0%, #171417 58%, #29200d 100%);
-            border-right: 1px solid rgba(250, 204, 21, 0.35);
+            background: linear-gradient(180deg, #fff7f7 0%, #ffffff 58%, #fffbea 100%);
+            border-right: 1px solid rgba(185, 28, 28, 0.18);
         }
         [data-testid="stMetric"] {
-            background: linear-gradient(145deg, #2a1719, #201b16);
-            border: 1px solid rgba(250, 204, 21, 0.35);
+            background: linear-gradient(145deg, #ffffff, #fffaf0);
+            border: 1px solid rgba(250, 204, 21, 0.55);
             border-radius: 14px;
             padding: 1rem 1.1rem;
-            box-shadow: 0 5px 18px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 5px 18px rgba(127, 29, 29, 0.06);
         }
         [data-testid="stForm"] {
-            background: linear-gradient(145deg, rgba(42, 23, 25, 0.96), rgba(31, 27, 22, 0.96));
-            border: 1px solid rgba(250, 204, 21, 0.3);
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 251, 240, 0.98));
+            border: 1px solid rgba(185, 28, 28, 0.16);
             border-radius: 16px;
             padding: 1.25rem;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 8px 24px rgba(127, 29, 29, 0.06);
         }
         [data-testid="stDataFrame"] {
-            border: 1px solid rgba(250, 204, 21, 0.35);
+            border: 1px solid rgba(185, 28, 28, 0.18);
             border-radius: 14px;
             overflow: hidden;
-            box-shadow: 0 5px 18px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 5px 18px rgba(127, 29, 29, 0.06);
         }
         div.stButton > button,
         div.stFormSubmitButton > button {
@@ -531,10 +529,13 @@ def apply_custom_styles():
             transform: translateY(-1px);
         }
         [data-testid="stAlert"] {
-            color: #f8fafc !important;
-            background: linear-gradient(120deg, rgba(127, 29, 29, 0.72), rgba(120, 53, 15, 0.65));
-            border: 1px solid rgba(253, 230, 138, 0.4);
+            color: #292524 !important;
+            background: linear-gradient(120deg, #fff5f5, #fffbea);
+            border: 1px solid rgba(185, 28, 28, 0.2);
             border-radius: 12px;
+        }
+        [data-testid="stAlert"] p {
+            color: #292524 !important;
         }
         </style>
         """,
