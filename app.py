@@ -1,3 +1,4 @@
+from html import escape
 import sqlite3
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -7,6 +8,12 @@ import streamlit as st
 
 DATABASE_PATH = Path(__file__).with_name("student_planner.db")
 ACTIVITY_TYPES = ["Học trên lớp", "Tự học", "Làm thêm", "Hoạt động khác"]
+ACTIVITY_COLORS = {
+    "Học trên lớp": ("study", "Xanh dương nhạt"),
+    "Tự học": ("study", "Xanh dương nhạt"),
+    "Làm thêm": ("work", "Đỏ pastel"),
+    "Hoạt động khác": ("extracurricular", "Vàng nhạt"),
+}
 
 
 def get_connection():
@@ -219,37 +226,41 @@ def render_schedule(student):
         st.rerun()
 
 
-def build_weekly_schedule(activities, start_date, end_date):
-    days = [
-        start_date + timedelta(days=offset)
-        for offset in range((end_date - start_date).days + 1)
-    ]
-    time_slots = sorted(
-        {(item["start_time"], item["end_time"]) for item in activities}
+def render_activity_card(activity, show_date=False):
+    category = activity["category"]
+    color, color_label = ACTIVITY_COLORS.get(
+        category, ("extracurricular", "Vàng nhạt")
     )
-    day_columns = {
-        day.isoformat(): f"T{day.isoweekday()} · {day:%d/%m}" for day in days
-    }
-    activity_cells = {}
-    for item in activities:
-        key = (
-            item["activity_date"],
-            item["start_time"],
-            item["end_time"],
-        )
-        activity_cells.setdefault(key, []).append(
-            f"{item['title']}\n{item['category']}"
-        )
+    date_label = ""
+    if show_date:
+        activity_date = datetime.strptime(activity["activity_date"], "%Y-%m-%d")
+        date_label = f'<span class="schedule-date">{activity_date:%d/%m/%Y}</span>'
+    st.markdown(
+        f"""
+        <div class="schedule-card schedule-{color}">
+            <div class="schedule-card-heading">
+                <span class="schedule-time">{escape(activity["start_time"])}–{escape(activity["end_time"])}</span>
+                {date_label}
+            </div>
+            <div class="schedule-title">{escape(activity["title"])}</div>
+            <div class="schedule-category">{escape(category)} · {color_label}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    rows = []
-    for start_time, end_time in time_slots:
-        row = {"Khung giờ": f"{start_time}–{end_time}"}
-        for day in days:
-            row[day_columns[day.isoformat()]] = "\n".join(
-                activity_cells.get((day.isoformat(), start_time, end_time), [])
-            )
-        rows.append(row)
-    return rows
+
+def render_schedule_legend():
+    st.markdown(
+        """
+        <div class="schedule-legend">
+            <span class="legend-item legend-study">Học trên lớp / Tự học</span>
+            <span class="legend-item legend-extracurricular">Hoạt động ngoài giờ</span>
+            <span class="legend-item legend-work">Làm thêm</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def render_schedule_list(student, start_date, end_date):
@@ -259,29 +270,35 @@ def render_schedule_list(student, start_date, end_date):
         st.subheader("Thời khóa biểu trong tuần")
         st.caption(
             f"Tuần {start_date:%d/%m}–{end_date:%d/%m/%Y} · "
-            "Mỗi dòng là một khung giờ, mỗi cột là một ngày."
+            "Mỗi cột là một ngày; màu sắc phân biệt loại hoạt động."
         )
     else:
         st.subheader(f"Lịch từ {start_date:%d/%m/%Y} đến {end_date:%d/%m/%Y}")
+    render_schedule_legend()
     if not activities:
         st.info("Chưa có hoạt động nào trong khoảng thời gian này.")
         return activities
 
     if is_week:
-        schedule_rows = build_weekly_schedule(activities, start_date, end_date)
-    else:
-        schedule_rows = [
-            {
-                "Ngày": datetime.strptime(item["activity_date"], "%Y-%m-%d").strftime(
-                    "%d/%m/%Y"
-                ),
-                "Thời gian": f"{item['start_time']}–{item['end_time']}",
-                "Loại": item["category"],
-                "Hoạt động": item["title"],
-            }
-            for item in activities
+        activities_by_day = {}
+        for activity in activities:
+            activities_by_day.setdefault(activity["activity_date"], []).append(activity)
+        days = [
+            start_date + timedelta(days=offset)
+            for offset in range((end_date - start_date).days + 1)
         ]
-    st.dataframe(schedule_rows, width="stretch", hide_index=True)
+        for day_columns, day in zip(st.columns(len(days)), days):
+            with day_columns:
+                st.markdown(f"**T{day.isoweekday()} · {day:%d/%m}**")
+                day_activities = activities_by_day.get(day.isoformat(), [])
+                if day_activities:
+                    for activity in day_activities:
+                        render_activity_card(activity)
+                else:
+                    st.caption("—")
+    else:
+        for activity in activities:
+            render_activity_card(activity, show_date=True)
     delete_options = {
         f"{item['activity_date']} | {item['start_time']} | {item['title']}": item["id"]
         for item in activities
@@ -406,11 +423,11 @@ def apply_custom_styles():
             color-scheme: light;
         }
         body {
-            color: #292524;
+            color: #493c40;
         }
         [data-testid="stAppViewContainer"] {
-            background: linear-gradient(120deg, #fffafa 0%, #ffffff 52%, #fffdf5 100%);
-            color: #292524;
+            background: linear-gradient(120deg, #fff7f7 0%, #ffffff 58%, #fffafa 100%);
+            color: #493c40;
         }
         [data-testid="stHeader"] {
             background: rgba(255, 255, 255, 0.88);
@@ -430,12 +447,12 @@ def apply_custom_styles():
         [data-testid="stMetricLabel"],
         [data-testid="stMetricValue"],
         [data-testid="stMetricDelta"] {
-            color: #292524 !important;
+            color: #493c40 !important;
         }
         [data-testid="stRadio"] label,
         [data-testid="stCheckbox"] label,
         [data-testid="stExpander"] summary {
-            color: #292524 !important;
+            color: #493c40 !important;
         }
         [data-testid="stCaptionContainer"] p {
             font-size: 0.95rem;
@@ -447,7 +464,7 @@ def apply_custom_styles():
         [data-testid="stTextArea"] textarea {
             color: #1f1720 !important;
             background-color: #ffffff !important;
-            border: 1px solid #facc15 !important;
+            border: 1px solid #eccbd0 !important;
         }
         [data-testid="stTextInput"] input::placeholder,
         [data-testid="stTextArea"] textarea::placeholder {
@@ -455,102 +472,137 @@ def apply_custom_styles():
             opacity: 1;
         }
         [data-baseweb="select"] > div {
-            color: #292524;
+            color: #493c40;
             background-color: #ffffff;
-            border-color: #facc15;
+            border-color: #eccbd0;
         }
         [data-baseweb="select"] input {
-            color: #292524 !important;
+            color: #493c40 !important;
         }
         [data-baseweb="popover"],
         [data-baseweb="menu"],
         [role="listbox"] {
-            color: #292524;
+            color: #493c40;
             background-color: #ffffff;
         }
         [data-baseweb="popover"] * {
-            color: #292524 !important;
+            color: #493c40 !important;
         }
         [role="option"] {
-            color: #292524;
+            color: #493c40;
         }
         h1 {
-            color: #963b35;
+            color: #a64e5a;
             font-weight: 800;
             letter-spacing: -0.035em;
-            background: linear-gradient(90deg, #963b35 0%, #b4432d 52%, #a14a22 100%);
+            background: linear-gradient(90deg, #a64e5a 0%, #bd6873 52%, #a64e5a 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
         h2, h3 {
-            color: #843b32;
+            color: #8d4650;
             font-weight: 700;
-            border-left: 3px solid #e8a24a;
+            border-left: 3px solid #e8b5bc;
             padding-left: 0.55rem;
         }
         [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #fff7f5 0%, #ffffff 58%, #fff8f1 100%);
-            border-right: 1px solid rgba(164, 71, 48, 0.16);
+            background: linear-gradient(180deg, #fff1f2 0%, #ffffff 62%, #fff7f7 100%);
+            border-right: 1px solid rgba(166, 78, 90, 0.14);
         }
         [data-testid="stMetric"] {
-            background: linear-gradient(145deg, #ffffff, #fff8f1);
-            border: 1px solid rgba(232, 162, 74, 0.42);
+            background: linear-gradient(145deg, #ffffff, #fff4f4);
+            border: 1px solid rgba(216, 159, 167, 0.48);
             border-radius: 14px;
             padding: 1rem 1.1rem;
-            box-shadow: 0 5px 18px rgba(132, 59, 50, 0.06);
+            box-shadow: 0 5px 18px rgba(132, 59, 50, 0.05);
         }
         [data-testid="stForm"] {
-            background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 248, 243, 0.98));
-            border: 1px solid rgba(164, 71, 48, 0.14);
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 246, 246, 0.98));
+            border: 1px solid rgba(166, 78, 90, 0.14);
             border-radius: 16px;
             padding: 1.25rem;
-            box-shadow: 0 8px 24px rgba(132, 59, 50, 0.06);
+            box-shadow: 0 8px 24px rgba(132, 59, 50, 0.05);
         }
         [data-testid="stDataFrame"] {
-            border: 1px solid rgba(164, 71, 48, 0.16);
+            border: 1px solid rgba(166, 78, 90, 0.14);
             border-radius: 14px;
             overflow: hidden;
-            box-shadow: 0 5px 18px rgba(132, 59, 50, 0.06);
+            box-shadow: 0 5px 18px rgba(132, 59, 50, 0.05);
+        }
+        .schedule-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin: 0.25rem 0 1rem;
+        }
+        .legend-item {
+            border-radius: 999px;
+            padding: 0.3rem 0.7rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+        .legend-study, .schedule-study {
+            background: #e8f1fc;
+            border-color: #bfd5f1;
+            color: #28527d;
+        }
+        .legend-extracurricular, .schedule-extracurricular {
+            background: #fff5d9;
+            border-color: #f0dda0;
+            color: #765914;
+        }
+        .legend-work, .schedule-work {
+            background: #fdebed;
+            border-color: #efc3c8;
+            color: #8b3f49;
+        }
+        .schedule-card {
+            border: 1px solid;
+            border-radius: 10px;
+            padding: 0.55rem 0.65rem;
+            margin: 0.45rem 0;
+            overflow-wrap: anywhere;
+        }
+        .schedule-card-heading {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.35rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+        .schedule-title {
+            margin-top: 0.2rem;
+            font-size: 0.9rem;
+            font-weight: 650;
+        }
+        .schedule-category, .schedule-date {
+            font-size: 0.75rem;
+            opacity: 0.9;
         }
         div.stButton > button,
         div.stFormSubmitButton > button {
-            border: 1px solid rgba(255, 221, 190, 0.65);
+            border: 1px solid #e9c2c7;
             border-radius: 10px;
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff;
-            background: linear-gradient(120deg, #963b35 0%, #b4432d 52%, #a14a22 100%);
+            color: #783c45 !important;
+            -webkit-text-fill-color: #783c45;
+            background: linear-gradient(120deg, #f8e3e5 0%, #f3d9dc 100%);
             font-weight: 600;
             transition: transform 120ms ease, box-shadow 120ms ease;
         }
         div.stButton > button *,
         div.stFormSubmitButton > button * {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff;
+            color: #783c45 !important;
+            -webkit-text-fill-color: #783c45;
         }
         div.stButton > button:hover,
         div.stFormSubmitButton > button:hover {
-            color: #ffffff !important;
-            background: linear-gradient(120deg, #84332e 0%, #9f3c2a 52%, #8f3f1e 100%);
-            box-shadow: 0 5px 14px rgba(164, 71, 48, 0.2);
+            color: #71343d !important;
+            background: linear-gradient(120deg, #f1d0d4 0%, #ecc3c8 100%);
+            box-shadow: 0 5px 14px rgba(164, 71, 48, 0.12);
             transform: translateY(-1px);
         }
         [data-testid="stAlert"] {
             border-radius: 12px;
-            overflow: hidden;
-        }
-        [data-testid="stAlert"] [data-testid="stAlertContainer"] {
-            color: #ffffff !important;
-            background: linear-gradient(120deg, #963b35 0%, #b4432d 52%, #a14a22 100%) !important;
-            border: 1px solid rgba(255, 221, 190, 0.65);
-            border-radius: 12px;
-        }
-        [data-testid="stAlert"] [data-testid="stMarkdownContainer"],
-        [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p,
-        [data-testid="stAlert"] [data-testid="stAlertContentInfo"],
-        [data-testid="stAlert"] [data-testid="stAlertContentWarning"],
-        [data-testid="stAlert"] [data-testid="stAlertContentError"],
-        [data-testid="stAlert"] [data-testid="stAlertContentSuccess"] {
-            color: #ffffff !important;
         }
         </style>
         """,
