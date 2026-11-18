@@ -259,7 +259,11 @@ def render_schedule_list(student, start_date, end_date, activities=None):
     is_week = (end_date - start_date).days == 6
     if is_week:
         st.subheader("Thời khóa biểu trong tuần")
-        st.markdown(f"**Tuần {start_date:%d/%m}–{end_date:%d/%m/%Y}**")
+        with st.container(key="schedule-period"):
+            st.caption(
+                f"Tuần {start_date:%d/%m}–{end_date:%d/%m/%Y} · "
+                "Cột là ngày trong tuần, hàng là giờ bắt đầu."
+            )
     else:
         st.subheader(f"Lịch từ {start_date:%d/%m/%Y} đến {end_date:%d/%m/%Y}")
     if not activities:
@@ -336,7 +340,8 @@ def render_schedule_list(student, start_date, end_date, activities=None):
 def render_time_distribution(study_hours, total_hours):
     st.subheader("Phân bổ thời gian")
     if total_hours <= 0:
-        st.info("Thêm hoạt động để xem phân bổ thời gian.")
+        with st.container(key="distribution-empty-state"):
+            st.info("Thêm hoạt động để xem phân bổ thời gian.")
         return
 
     other_hours = total_hours - study_hours
@@ -432,8 +437,7 @@ def render_student_page(students):
     with dashboard_column:
         render_schedule_list(student, start_date, end_date, activities)
         render_time_distribution(study_hours, total_hours)
-        status_color = {"Đỏ": "red", "Vàng": "orange", "Xanh": "green"}[status]
-        st.markdown(f"**Tình trạng kế hoạch:** :{status_color}[{status}]")
+        st.markdown(f"**Tình trạng kế hoạch:** {status}")
         if warnings:
             with st.expander("Gợi ý sắp xếp thời gian"):
                 for warning in warnings:
@@ -534,6 +538,21 @@ def apply_custom_styles():
             color: #3b2924 !important;
             font-weight: 700;
         }
+        div[class*="st-key-schedule-period"] [data-testid="stCaptionContainer"] p {
+            color: #3b2924 !important;
+            font-size: 0.92rem;
+            font-weight: 400;
+            line-height: 1.5;
+        }
+        div[class*="st-key-distribution-empty-state"] [data-testid="stAlert"] {
+            background: linear-gradient(120deg, #fff0f2 0%, #fff7f8 100%);
+            border: 1px solid #f0c5cc;
+            border-radius: 12px;
+        }
+        div[class*="st-key-distribution-empty-state"] [data-testid="stAlert"] p {
+            color: #3b2924 !important;
+            font-weight: 400;
+        }
         [data-testid="stTextInput"] input,
         [data-testid="stNumberInput"] input,
         [data-testid="stDateInput"] input,
@@ -630,17 +649,17 @@ def apply_custom_styles():
         div[class*="st-key-schedule-study"] {
             background: #e8f1fc;
             border-color: #bfd5f1;
-            color: #28527d;
+            color: #3b2924;
         }
         div[class*="st-key-schedule-extracurricular"] {
             background: #fff5d9;
             border-color: #f0dda0;
-            color: #765914;
+            color: #3b2924;
         }
         div[class*="st-key-schedule-work"] {
             background: #fdebed;
             border-color: #efc3c8;
-            color: #8b3f49;
+            color: #3b2924;
         }
         div[class*="st-key-schedule-study-"],
         div[class*="st-key-schedule-extracurricular-"],
@@ -664,20 +683,20 @@ def apply_custom_styles():
         div.stFormSubmitButton > button {
             border: 1px solid #e9c2c7;
             border-radius: 10px;
-            color: #783c45 !important;
-            -webkit-text-fill-color: #783c45;
+            color: #3b2924 !important;
+            -webkit-text-fill-color: #3b2924;
             background: linear-gradient(120deg, #f8e3e5 0%, #f3d9dc 100%);
             font-weight: 600;
             transition: transform 120ms ease, box-shadow 120ms ease;
         }
         div.stButton > button *,
         div.stFormSubmitButton > button * {
-            color: #783c45 !important;
-            -webkit-text-fill-color: #783c45;
+            color: #3b2924 !important;
+            -webkit-text-fill-color: #3b2924;
         }
         div.stButton > button:hover,
         div.stFormSubmitButton > button:hover {
-            color: #71343d !important;
+            color: #3b2924 !important;
             background: linear-gradient(120deg, #f1d0d4 0%, #ecc3c8 100%);
             box-shadow: 0 5px 14px rgba(164, 71, 48, 0.12);
             transform: translateY(-1px);
