@@ -28,13 +28,13 @@ python -m streamlit run app.py
 
 - **Sinh viên:** tạo hồ sơ bằng họ tên, MSSV, mã ngành; nhập tín chỉ, GPA,
   mục tiêu học tập và thời gian biểu theo ngày. Có thể xem lịch theo tuần/tháng,
-  theo dõi số giờ tự học/làm thêm và xóa hoạt động.
+  theo dõi số giờ học/làm thêm và xóa hoạt động.
 - **Cố vấn học tập:** xem bảng tổng hợp lịch tuần của sinh viên, trạng thái màu
   và các gợi ý trao đổi dựa trên GPA, tín chỉ và thời gian đã nhập.
 
-Lịch được phân biệt bằng màu: học trên lớp/tự học màu xanh dương nhạt, hoạt động
-ngoài giờ màu vàng nhạt và làm thêm màu đỏ pastel. Giao diện chung dùng tông đỏ
-pastel nhẹ.
+Lịch hiển thị theo hàng ngang cho từng ngày; hoạt động được chọn theo ba loại
+**Học**, **Hoạt động ngoài giờ** và **Làm thêm**, với màu lần lượt là xanh dương
+nhạt, vàng nhạt và đỏ pastel. Giao diện chung dùng tông đỏ pastel nhẹ.
 
 Dữ liệu được lưu cục bộ trong `student_planner.db` cùng thư mục với `app.py`.
 Đây là bản mẫu học tập: chưa có đăng nhập/phân quyền và việc đánh giá dựa trên

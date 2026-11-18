@@ -1,4 +1,3 @@
-from html import escape
 import sqlite3
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -7,12 +6,16 @@ import streamlit as st
 
 
 DATABASE_PATH = Path(__file__).with_name("student_planner.db")
-ACTIVITY_TYPES = ["Học trên lớp", "Tự học", "Làm thêm", "Hoạt động khác"]
+ACTIVITY_TYPES = ["Học", "Hoạt động ngoài giờ", "Làm thêm"]
+LEGACY_ACTIVITY_TYPES = {
+    "Học trên lớp": "Học",
+    "Tự học": "Học",
+    "Hoạt động khác": "Hoạt động ngoài giờ",
+}
 ACTIVITY_COLORS = {
-    "Học trên lớp": ("study", "Xanh dương nhạt"),
-    "Tự học": ("study", "Xanh dương nhạt"),
-    "Làm thêm": ("work", "Đỏ pastel"),
-    "Hoạt động khác": ("extracurricular", "Vàng nhạt"),
+    "Học": "study",
+    "Hoạt động ngoài giờ": "extracurricular",
+    "Làm thêm": "work",
 }
 
 
@@ -77,7 +80,7 @@ def assess_student(student, activities, period_days=7):
     study_hours = sum(
         hours_between(item["start_time"], item["end_time"])
         for item in activities
-        if item["category"] == "Tự học"
+        if item["category"] in ("Học", "Học trên lớp", "Tự học")
     )
     work_hours = sum(
         hours_between(item["start_time"], item["end_time"])
@@ -110,7 +113,7 @@ def assess_student(student, activities, period_days=7):
 
     if weekly_study_hours < max(5, student["credits"] * 1.5):
         warnings.append(
-            "Thời gian tự học trung bình mỗi tuần có thể chưa tương xứng với số tín chỉ."
+            "Thời gian học trung bình mỗi tuần có thể chưa tương xứng với số tín chỉ."
         )
     if student["target_gpa"] > student["current_gpa"]:
         warnings.append(
@@ -226,41 +229,26 @@ def render_schedule(student):
         st.rerun()
 
 
-def render_activity_card(activity, show_date=False):
-    category = activity["category"]
-    color, color_label = ACTIVITY_COLORS.get(
-        category, ("extracurricular", "Vàng nhạt")
-    )
-    date_label = ""
-    if show_date:
-        activity_date = datetime.strptime(activity["activity_date"], "%Y-%m-%d")
-        date_label = f'<span class="schedule-date">{activity_date:%d/%m/%Y}</span>'
-    st.markdown(
-        f"""
-        <div class="schedule-card schedule-{color}">
-            <div class="schedule-card-heading">
-                <span class="schedule-time">{escape(activity["start_time"])}–{escape(activity["end_time"])}</span>
-                {date_label}
-            </div>
-            <div class="schedule-title">{escape(activity["title"])}</div>
-            <div class="schedule-category">{escape(category)} · {color_label}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+def render_activity_card(activity):
+    category = LEGACY_ACTIVITY_TYPES.get(activity["category"], activity["category"])
+    color = ACTIVITY_COLORS.get(category, "extracurricular")
+    with st.container(key=f"schedule-{color}-{activity['id']}", border=True):
+        st.markdown(
+            f"**{activity['start_time']} – {activity['end_time']}**　{activity['title']}"
+        )
+        st.caption(category)
 
 
 def render_schedule_legend():
-    st.markdown(
-        """
-        <div class="schedule-legend">
-            <span class="legend-item legend-study">Học trên lớp / Tự học</span>
-            <span class="legend-item legend-extracurricular">Hoạt động ngoài giờ</span>
-            <span class="legend-item legend-work">Làm thêm</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    legend_columns = st.columns(3)
+    for column, color, label in zip(
+        legend_columns,
+        ("study", "extracurricular", "work"),
+        ("Học · xanh dương", "Hoạt động ngoài giờ · vàng", "Làm thêm · đỏ"),
+    ):
+        with column:
+            with st.container(key=f"schedule-legend-{color}", border=True):
+                st.caption(label)
 
 
 def render_schedule_list(student, start_date, end_date):
@@ -287,18 +275,35 @@ def render_schedule_list(student, start_date, end_date):
             start_date + timedelta(days=offset)
             for offset in range((end_date - start_date).days + 1)
         ]
-        for day_columns, day in zip(st.columns(len(days)), days):
-            with day_columns:
-                st.markdown(f"**T{day.isoweekday()} · {day:%d/%m}**")
-                day_activities = activities_by_day.get(day.isoformat(), [])
+        for day in days:
+            day_activities = activities_by_day.get(day.isoformat(), [])
+            day_label, day_schedule = st.columns([1, 5], vertical_alignment="center")
+            day_label.markdown(f"**T{day.isoweekday()} · {day:%d/%m}**")
+            with day_schedule:
                 if day_activities:
-                    for activity in day_activities:
-                        render_activity_card(activity)
+                    activity_columns = st.columns(
+                        len(day_activities), vertical_alignment="center"
+                    )
+                    for column, activity in zip(activity_columns, day_activities):
+                        with column:
+                            render_activity_card(activity)
                 else:
                     st.caption("—")
     else:
+        activities_by_day = {}
         for activity in activities:
-            render_activity_card(activity, show_date=True)
+            activities_by_day.setdefault(activity["activity_date"], []).append(activity)
+        for activity_date, day_activities in activities_by_day.items():
+            day = datetime.strptime(activity_date, "%Y-%m-%d")
+            day_label, day_schedule = st.columns([1, 5], vertical_alignment="center")
+            day_label.markdown(f"**{day:%d/%m/%Y}**")
+            with day_schedule:
+                activity_columns = st.columns(
+                    len(day_activities), vertical_alignment="center"
+                )
+                for column, activity in zip(activity_columns, day_activities):
+                    with column:
+                        render_activity_card(activity)
     delete_options = {
         f"{item['activity_date']} | {item['start_time']} | {item['title']}": item["id"]
         for item in activities
@@ -360,7 +365,7 @@ def render_student_page(students):
 
     st.subheader("Đánh giá kế hoạch")
     metrics = st.columns(3)
-    metrics[0].metric("Tự học", f"{study_hours:.1f} giờ")
+    metrics[0].metric("Học", f"{study_hours:.1f} giờ")
     metrics[1].metric("Làm thêm", f"{work_hours:.1f} giờ")
     metrics[2].metric("Tổng lịch", f"{total_hours:.1f} giờ")
     status_color = {"Đỏ": "red", "Vàng": "orange", "Xanh": "green"}[status]
@@ -390,7 +395,7 @@ def render_advisor_page(students):
                 "Mã ngành": student["major_code"],
                 "GPA": f"{student['current_gpa']:.2f}",
                 "Tín chỉ": student["credits"],
-                "Tự học (giờ/tuần)": round(study_hours, 1),
+                "Học (giờ/tuần)": round(study_hours, 1),
                 "Làm thêm (giờ/tuần)": round(work_hours, 1),
                 "Tổng lịch (giờ/tuần)": round(total_hours, 1),
             }
@@ -529,55 +534,20 @@ def apply_custom_styles():
             overflow: hidden;
             box-shadow: 0 5px 18px rgba(132, 59, 50, 0.05);
         }
-        .schedule-legend {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-            margin: 0.25rem 0 1rem;
-        }
-        .legend-item {
-            border-radius: 999px;
-            padding: 0.3rem 0.7rem;
-            font-size: 0.82rem;
-            font-weight: 600;
-        }
-        .legend-study, .schedule-study {
+        div[class*="st-key-schedule-study"] {
             background: #e8f1fc;
             border-color: #bfd5f1;
             color: #28527d;
         }
-        .legend-extracurricular, .schedule-extracurricular {
+        div[class*="st-key-schedule-extracurricular"] {
             background: #fff5d9;
             border-color: #f0dda0;
             color: #765914;
         }
-        .legend-work, .schedule-work {
+        div[class*="st-key-schedule-work"] {
             background: #fdebed;
             border-color: #efc3c8;
             color: #8b3f49;
-        }
-        .schedule-card {
-            border: 1px solid;
-            border-radius: 10px;
-            padding: 0.55rem 0.65rem;
-            margin: 0.45rem 0;
-            overflow-wrap: anywhere;
-        }
-        .schedule-card-heading {
-            display: flex;
-            justify-content: space-between;
-            gap: 0.35rem;
-            font-size: 0.78rem;
-            font-weight: 700;
-        }
-        .schedule-title {
-            margin-top: 0.2rem;
-            font-size: 0.9rem;
-            font-weight: 650;
-        }
-        .schedule-category, .schedule-date {
-            font-size: 0.75rem;
-            opacity: 0.9;
         }
         div.stButton > button,
         div.stFormSubmitButton > button {
