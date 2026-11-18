@@ -501,8 +501,11 @@ def apply_custom_styles():
             color: #3b2924;
         }
         [data-testid="stAppViewContainer"] {
-            background: linear-gradient(120deg, #fff7f7 0%, #ffffff 58%, #fffafa 100%);
+            background: linear-gradient(135deg, #fff1f3 0%, #fff7f8 52%, #ffeff2 100%);
             color: #3b2924;
+        }
+        [data-testid="stMain"] {
+            background: linear-gradient(135deg, #fff1f3 0%, #fff7f8 52%, #ffeff2 100%);
         }
         [data-testid="stHeader"] {
             background: rgba(255, 255, 255, 0.88);
@@ -612,7 +615,8 @@ def apply_custom_styles():
             background-color: #fff0f1 !important;
         }
         h1 {
-            color: #3b2924;
+            color: #a84355 !important;
+            -webkit-text-fill-color: #a84355 !important;
             font-weight: 800;
             letter-spacing: -0.035em;
         }
