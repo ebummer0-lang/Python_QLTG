@@ -380,7 +380,11 @@ def render_time_distribution(study_hours, total_hours):
                 {"field": "Số giờ", "type": "quantitative", "format": ".1f"},
             ],
         },
-        "config": {"view": {"stroke": "transparent"}},
+        "config": {
+            "view": {"stroke": "transparent"},
+            "axis": {"labelColor": "#3B2924", "titleColor": "#3B2924"},
+            "legend": {"labelColor": "#3B2924", "titleColor": "#3B2924"},
+        },
     }
     st.vega_lite_chart(
         chart_data,
@@ -506,11 +510,11 @@ def apply_custom_styles():
             color-scheme: light;
         }
         body {
-            color: #493c40;
+            color: #3b2924;
         }
         [data-testid="stAppViewContainer"] {
             background: linear-gradient(120deg, #fff7f7 0%, #ffffff 58%, #fffafa 100%);
-            color: #493c40;
+            color: #3b2924;
         }
         [data-testid="stHeader"] {
             background: rgba(255, 255, 255, 0.88);
@@ -530,26 +534,32 @@ def apply_custom_styles():
         [data-testid="stMetricLabel"],
         [data-testid="stMetricValue"],
         [data-testid="stMetricDelta"] {
-            color: #493c40 !important;
+            color: #3b2924 !important;
+            font-weight: 500;
         }
+        [data-testid="stWidgetLabel"],
+        [data-testid="stWidgetLabel"] p,
         [data-testid="stRadio"] label,
         [data-testid="stCheckbox"] label,
         [data-testid="stExpander"] summary {
-            color: #493c40 !important;
+            color: #3b2924 !important;
+            font-weight: 600;
         }
         [data-testid="stCaptionContainer"] p {
             font-size: 0.95rem;
+            color: #5a4038 !important;
+            font-weight: 500;
         }
         [data-testid="stTextInput"] input,
         [data-testid="stNumberInput"] input,
         [data-testid="stDateInput"] input,
         [data-testid="stTimeInput"] input,
         [data-testid="stTextArea"] textarea {
-            color: #493c40 !important;
+            color: #3b2924 !important;
             background-color: #ffffff !important;
             border: 1px solid #e5c7cb !important;
             border-radius: 8px;
-            -webkit-text-fill-color: #493c40 !important;
+            -webkit-text-fill-color: #3b2924 !important;
         }
         [data-testid="stTextInput"] input::placeholder,
         [data-testid="stTextArea"] textarea::placeholder {
@@ -560,32 +570,32 @@ def apply_custom_styles():
         [data-testid="stDateInput"] [data-baseweb="input"],
         [data-testid="stTimeInput"] [data-baseweb="input"],
         [data-testid="stNumberInput"] [data-baseweb="input"] {
-            color: #493c40 !important;
+            color: #3b2924 !important;
             background-color: #ffffff !important;
             border-color: #e5c7cb !important;
         }
         [data-testid="stSelectbox"] .react-aria-ComboBox {
-            color: #493c40 !important;
+            color: #3b2924 !important;
             background-color: #ffffff !important;
             border: 1px solid #e5c7cb !important;
             border-radius: 8px;
         }
         [data-baseweb="select"] input {
-            color: #493c40 !important;
-            -webkit-text-fill-color: #493c40 !important;
+            color: #3b2924 !important;
+            -webkit-text-fill-color: #3b2924 !important;
         }
         [data-baseweb="popover"],
         [data-baseweb="menu"],
         [role="listbox"] {
-            color: #493c40 !important;
+            color: #3b2924 !important;
             background-color: #ffffff !important;
         }
         [data-baseweb="popover"] * {
-            color: #493c40 !important;
+            color: #3b2924 !important;
         }
         [data-baseweb="popover"] button,
         [role="option"] {
-            color: #493c40 !important;
+            color: #3b2924 !important;
             background-color: #ffffff !important;
         }
         [data-baseweb="popover"] button:hover,
@@ -593,16 +603,13 @@ def apply_custom_styles():
             background-color: #fff0f1 !important;
         }
         h1 {
-            color: #a64e5a;
+            color: #3b2924;
             font-weight: 800;
             letter-spacing: -0.035em;
-            background: linear-gradient(90deg, #a64e5a 0%, #bd6873 52%, #a64e5a 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
         }
         h2, h3 {
-            color: #8d4650;
-            font-weight: 700;
+            color: #4a302a;
+            font-weight: 750;
             border-left: 3px solid #e8b5bc;
             padding-left: 0.55rem;
         }
@@ -703,7 +710,6 @@ def main():
 
     students = load_students()
     with st.sidebar:
-        st.markdown("### Học Tập Plus")
         st.caption("Quản lý lịch học và hoạt động")
         page = st.radio(
             "Điều hướng",
@@ -718,7 +724,7 @@ def main():
                 render_student_registration()
             render_student_page(students)
         else:
-            st.title("Chào mừng đến với Học Tập Plus")
+            st.title("Quản lý thời gian học tập")
             st.info("Tạo hồ sơ sinh viên để bắt đầu lập kế hoạch.")
             render_student_registration()
     else:
