@@ -17,6 +17,19 @@ ACTIVITY_COLORS = {
     "Hoạt động ngoài giờ": "extracurricular",
     "Làm thêm": "work",
 }
+WEEKDAY_LABELS = (
+    "Chủ nhật",
+    "Thứ 2",
+    "Thứ 3",
+    "Thứ 4",
+    "Thứ 5",
+    "Thứ 6",
+    "Thứ 7",
+)
+
+
+def start_of_week(reference_date):
+    return reference_date - timedelta(days=(reference_date.weekday() + 1) % 7)
 
 
 def get_connection():
@@ -177,9 +190,9 @@ def render_student_registration():
 def render_schedule(student):
     st.subheader("Thêm hoạt động")
     with st.form("add_activity", clear_on_submit=True):
-        activity_date = st.date_input("Ngày", value=date.today())
-        category = st.selectbox("Loại hoạt động", ACTIVITY_TYPES)
         title = st.text_input("Tên môn học / hoạt động")
+        category = st.selectbox("Loại hoạt động", ACTIVITY_TYPES)
+        activity_date = st.date_input("Ngày", value=date.today())
         time_columns = st.columns(2)
         start = time_columns[0].time_input("Bắt đầu", value=time(8, 0), step=timedelta(minutes=30))
         end = time_columns[1].time_input("Kết thúc", value=time(9, 0), step=timedelta(minutes=30))
@@ -229,14 +242,15 @@ def render_schedule(student):
         st.rerun()
 
 
-def render_activity_card(activity):
+def render_activity_card(activity, show_time=True):
     category = LEGACY_ACTIVITY_TYPES.get(activity["category"], activity["category"])
     color = ACTIVITY_COLORS.get(category, "extracurricular")
     with st.container(key=f"schedule-{color}-{activity['id']}", border=True):
-        st.markdown(
-            f"**{activity['start_time']} – {activity['end_time']}**　{activity['title']}"
-        )
-        st.caption(category)
+        if show_time:
+            st.markdown(f"**{activity['start_time']} – {activity['end_time']}**")
+        st.text(activity["title"])
+        if show_time:
+            st.caption(category)
 
 
 def render_schedule_legend():
@@ -251,14 +265,15 @@ def render_schedule_legend():
                 st.caption(label)
 
 
-def render_schedule_list(student, start_date, end_date):
-    activities = load_activities(student["student_id"], start_date, end_date)
+def render_schedule_list(student, start_date, end_date, activities=None):
+    if activities is None:
+        activities = load_activities(student["student_id"], start_date, end_date)
     is_week = (end_date - start_date).days == 6
     if is_week:
         st.subheader("Thời khóa biểu trong tuần")
         st.caption(
             f"Tuần {start_date:%d/%m}–{end_date:%d/%m/%Y} · "
-            "Mỗi cột là một ngày; màu sắc phân biệt loại hoạt động."
+            "Cột là ngày trong tuần, hàng là giờ bắt đầu."
         )
     else:
         st.subheader(f"Lịch từ {start_date:%d/%m/%Y} đến {end_date:%d/%m/%Y}")
@@ -268,27 +283,34 @@ def render_schedule_list(student, start_date, end_date):
         return activities
 
     if is_week:
-        activities_by_day = {}
+        activities_by_slot = {}
         for activity in activities:
-            activities_by_day.setdefault(activity["activity_date"], []).append(activity)
+            key = (activity["start_time"], activity["activity_date"])
+            activities_by_slot.setdefault(key, []).append(activity)
         days = [
             start_date + timedelta(days=offset)
             for offset in range((end_date - start_date).days + 1)
         ]
-        for day in days:
-            day_activities = activities_by_day.get(day.isoformat(), [])
-            day_label, day_schedule = st.columns([1, 5], vertical_alignment="center")
-            day_label.markdown(f"**T{day.isoweekday()} · {day:%d/%m}**")
-            with day_schedule:
-                if day_activities:
-                    activity_columns = st.columns(
-                        len(day_activities), vertical_alignment="center"
-                    )
-                    for column, activity in zip(activity_columns, day_activities):
-                        with column:
-                            render_activity_card(activity)
-                else:
-                    st.caption("—")
+        day_columns = st.columns([0.8] + [1] * len(days), gap="small")
+        day_columns[0].caption("Giờ")
+        for column, day in zip(day_columns[1:], days):
+            weekday = WEEKDAY_LABELS[(day.weekday() + 1) % 7]
+            column.markdown(f"**{weekday}**")
+            column.caption(f"{day:%d/%m}")
+        time_slots = sorted({item["start_time"] for item in activities})
+        for start_time in time_slots:
+            row = st.columns([0.8] + [1] * len(days), gap="small")
+            row[0].markdown(f"**{start_time}**")
+            for column, day in zip(row[1:], days):
+                slot_activities = activities_by_slot.get(
+                    (start_time, day.isoformat()), []
+                )
+                with column:
+                    if slot_activities:
+                        for activity in slot_activities:
+                            render_activity_card(activity, show_time=False)
+                    else:
+                        st.caption("—")
     else:
         activities_by_day = {}
         for activity in activities:
@@ -308,18 +330,64 @@ def render_schedule_list(student, start_date, end_date):
         f"{item['activity_date']} | {item['start_time']} | {item['title']}": item["id"]
         for item in activities
     }
-    selected = st.selectbox(
-        "Chọn hoạt động cần xóa", list(delete_options), key=f"delete_{student['student_id']}"
-    )
-    if st.button("Xóa hoạt động đã chọn", key=f"delete_button_{student['student_id']}"):
-        with get_connection() as connection:
-            connection.execute(
-                "DELETE FROM activities WHERE id = ? AND student_id = ?",
-                (delete_options[selected], student["student_id"]),
-            )
-        st.success("Đã xóa hoạt động.")
-        st.rerun()
+    with st.expander("Quản lý hoạt động"):
+        selected = st.selectbox(
+            "Chọn hoạt động cần xóa",
+            list(delete_options),
+            key=f"delete_{student['student_id']}",
+        )
+        if st.button(
+            "Xóa hoạt động đã chọn", key=f"delete_button_{student['student_id']}"
+        ):
+            with get_connection() as connection:
+                connection.execute(
+                    "DELETE FROM activities WHERE id = ? AND student_id = ?",
+                    (delete_options[selected], student["student_id"]),
+                )
+            st.success("Đã xóa hoạt động.")
+            st.rerun()
     return activities
+
+
+def render_time_distribution(study_hours, total_hours):
+    st.subheader("Phân bổ thời gian")
+    if total_hours <= 0:
+        st.info("Thêm hoạt động để xem phân bổ thời gian.")
+        return
+
+    other_hours = total_hours - study_hours
+    chart_data = []
+    if study_hours > 0:
+        chart_data.append({"Nhóm": "Học", "Số giờ": study_hours})
+    if other_hours > 0:
+        chart_data.append({"Nhóm": "Hoạt động khác", "Số giờ": other_hours})
+    color_by_group = {"Học": "#F05D76", "Hoạt động khác": "#D7D9E0"}
+    chart_spec = {
+        "mark": {"type": "arc", "innerRadius": 58, "outerRadius": 82},
+        "encoding": {
+            "theta": {"field": "Số giờ", "type": "quantitative"},
+            "color": {
+                "field": "Nhóm",
+                "type": "nominal",
+                "scale": {
+                    "domain": [item["Nhóm"] for item in chart_data],
+                    "range": [color_by_group[item["Nhóm"]] for item in chart_data],
+                },
+                "legend": {"orient": "bottom", "title": None},
+            },
+            "tooltip": [
+                {"field": "Nhóm", "type": "nominal"},
+                {"field": "Số giờ", "type": "quantitative", "format": ".1f"},
+            ],
+        },
+        "config": {"view": {"stroke": "transparent"}},
+    }
+    st.vega_lite_chart(
+        chart_data,
+        chart_spec,
+        width="stretch",
+        key="time_distribution",
+    )
 
 
 def render_student_page(students):
@@ -327,51 +395,61 @@ def render_student_page(students):
         f"{student['full_name']} ({student['student_id']})": student
         for student in students
     }
-    selected_name = st.selectbox("Chọn hồ sơ sinh viên", list(student_options))
+    profile_column, period_column, date_column = st.columns([1.5, 0.8, 1])
+    selected_name = profile_column.selectbox(
+        "Chọn hồ sơ sinh viên", list(student_options)
+    )
     student = student_options[selected_name]
 
-    st.markdown(
-        f"**Mã ngành:** {student['major_code']}　·　"
-        f"**Tín chỉ:** {student['credits']}　·　"
-        f"**GPA:** {student['current_gpa']:.2f}/4.00"
-    )
-    if student["learning_goal"]:
-        st.caption(f"Mục tiêu: {student['learning_goal']}")
-
-    period = st.radio(
-        "Xem kế hoạch theo",
+    period = period_column.radio(
+        "Xem kế hoạch",
         ["Tuần", "Tháng"],
         horizontal=True,
         key=f"period_{student['student_id']}",
     )
-    reference_date = st.date_input(
-        "Chọn ngày trong giai đoạn",
+    reference_date = date_column.date_input(
+        "Ngày xem",
         value=date.today(),
         key=f"reference_{student['student_id']}",
     )
+
     if period == "Tuần":
-        start_date = reference_date - timedelta(days=reference_date.weekday())
+        start_date = start_of_week(reference_date)
         end_date = start_date + timedelta(days=6)
     else:
         start_date = reference_date.replace(day=1)
         next_month = (start_date.replace(day=28) + timedelta(days=4)).replace(day=1)
         end_date = next_month - timedelta(days=1)
 
-    render_schedule(student)
-    activities = render_schedule_list(student, start_date, end_date)
+    activities = load_activities(student["student_id"], start_date, end_date)
     status, study_hours, work_hours, total_hours, warnings = assess_student(
         student, activities, (end_date - start_date).days + 1
     )
 
-    st.subheader("Đánh giá kế hoạch")
-    metrics = st.columns(3)
-    metrics[0].metric("Học", f"{study_hours:.1f} giờ")
-    metrics[1].metric("Làm thêm", f"{work_hours:.1f} giờ")
-    metrics[2].metric("Tổng lịch", f"{total_hours:.1f} giờ")
-    status_color = {"Đỏ": "red", "Vàng": "orange", "Xanh": "green"}[status]
-    st.markdown(f"### Trạng thái: :{status_color}[{status}]")
-    for warning in warnings:
-        st.warning(warning)
+    st.caption(
+        f"Mã ngành: {student['major_code']} · GPA: {student['current_gpa']:.2f}/4.00"
+    )
+    if student["learning_goal"]:
+        st.caption(f"Mục tiêu: {student['learning_goal']}")
+
+    metric_columns = st.columns(3)
+    metric_columns[0].metric("Tổng giờ đã lên lịch", f"{total_hours:.1f} giờ")
+    metric_columns[1].metric("Tín chỉ", student["credits"])
+    metric_columns[2].metric("Hoạt động", len(activities))
+
+    form_column, dashboard_column = st.columns([0.85, 1.9], gap="large")
+    with form_column:
+        render_schedule(student)
+
+    with dashboard_column:
+        render_schedule_list(student, start_date, end_date, activities)
+        render_time_distribution(study_hours, total_hours)
+        status_color = {"Đỏ": "red", "Vàng": "orange", "Xanh": "green"}[status]
+        st.markdown(f"**Tình trạng kế hoạch:** :{status_color}[{status}]")
+        if warnings:
+            with st.expander("Gợi ý sắp xếp thời gian"):
+                for warning in warnings:
+                    st.write(f"- {warning}")
 
 
 def render_advisor_page(students):
@@ -381,7 +459,7 @@ def render_advisor_page(students):
         return
 
     reference_date = st.date_input("Ngày xem", value=date.today(), key="advisor_reference")
-    start_date = reference_date - timedelta(days=reference_date.weekday())
+    start_date = start_of_week(reference_date)
     end_date = start_date + timedelta(days=6)
     rows = []
     for student in students:
@@ -467,34 +545,52 @@ def apply_custom_styles():
         [data-testid="stDateInput"] input,
         [data-testid="stTimeInput"] input,
         [data-testid="stTextArea"] textarea {
-            color: #1f1720 !important;
+            color: #493c40 !important;
             background-color: #ffffff !important;
-            border: 1px solid #eccbd0 !important;
+            border: 1px solid #e5c7cb !important;
+            border-radius: 8px;
+            -webkit-text-fill-color: #493c40 !important;
         }
         [data-testid="stTextInput"] input::placeholder,
         [data-testid="stTextArea"] textarea::placeholder {
             color: #64748b !important;
             opacity: 1;
         }
-        [data-baseweb="select"] > div {
-            color: #493c40;
-            background-color: #ffffff;
-            border-color: #eccbd0;
+        [data-baseweb="select"] > div,
+        [data-testid="stDateInput"] [data-baseweb="input"],
+        [data-testid="stTimeInput"] [data-baseweb="input"],
+        [data-testid="stNumberInput"] [data-baseweb="input"] {
+            color: #493c40 !important;
+            background-color: #ffffff !important;
+            border-color: #e5c7cb !important;
+        }
+        [data-testid="stSelectbox"] .react-aria-ComboBox {
+            color: #493c40 !important;
+            background-color: #ffffff !important;
+            border: 1px solid #e5c7cb !important;
+            border-radius: 8px;
         }
         [data-baseweb="select"] input {
             color: #493c40 !important;
+            -webkit-text-fill-color: #493c40 !important;
         }
         [data-baseweb="popover"],
         [data-baseweb="menu"],
         [role="listbox"] {
-            color: #493c40;
-            background-color: #ffffff;
+            color: #493c40 !important;
+            background-color: #ffffff !important;
         }
         [data-baseweb="popover"] * {
             color: #493c40 !important;
         }
+        [data-baseweb="popover"] button,
         [role="option"] {
-            color: #493c40;
+            color: #493c40 !important;
+            background-color: #ffffff !important;
+        }
+        [data-baseweb="popover"] button:hover,
+        [role="option"]:hover {
+            background-color: #fff0f1 !important;
         }
         h1 {
             color: #a64e5a;
@@ -549,6 +645,22 @@ def apply_custom_styles():
             border-color: #efc3c8;
             color: #8b3f49;
         }
+        div[class*="st-key-schedule-study-"],
+        div[class*="st-key-schedule-extracurricular-"],
+        div[class*="st-key-schedule-work-"] {
+            min-width: 0;
+            padding: 0.25rem !important;
+        }
+        div[class*="st-key-schedule-study-"] .stText span,
+        div[class*="st-key-schedule-extracurricular-"] .stText span,
+        div[class*="st-key-schedule-work-"] .stText span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap !important;
+            font-family: inherit;
+            font-size: 0.78rem;
+        }
         div.stButton > button,
         div.stFormSubmitButton > button {
             border: 1px solid #e9c2c7;
@@ -588,22 +700,29 @@ def main():
     )
     apply_custom_styles()
     initialize_database()
-    st.title("Quản lý thời gian học tập")
-    st.caption("Lập kế hoạch học tập, cân bằng hoạt động và theo dõi tiến độ.")
 
     students = load_students()
     with st.sidebar:
-        st.header("Điều hướng")
-        page = st.radio("Chế độ", ["Sinh viên", "Cố vấn học tập"])
+        st.markdown("### Học Tập Plus")
+        st.caption("Quản lý lịch học và hoạt động")
+        page = st.radio(
+            "Điều hướng",
+            ["Sinh viên", "Cố vấn học tập"],
+            captions=["Lịch học và thống kê", "Theo dõi sinh viên"],
+        )
 
     if page == "Sinh viên":
-        render_student_registration()
         if students:
-            st.divider()
+            st.title("Quản lý thời gian học tập")
+            with st.expander("Tạo hồ sơ sinh viên"):
+                render_student_registration()
             render_student_page(students)
         else:
-            st.info("Tạo hồ sơ để bắt đầu lập kế hoạch.")
+            st.title("Chào mừng đến với Học Tập Plus")
+            st.info("Tạo hồ sơ sinh viên để bắt đầu lập kế hoạch.")
+            render_student_registration()
     else:
+        st.title("Theo dõi sinh viên")
         render_advisor_page(students)
 
 
