@@ -253,31 +253,15 @@ def render_activity_card(activity, show_time=True):
             st.caption(category)
 
 
-def render_schedule_legend():
-    legend_columns = st.columns(3)
-    for column, color, label in zip(
-        legend_columns,
-        ("study", "extracurricular", "work"),
-        ("Học · xanh dương", "Hoạt động ngoài giờ · vàng", "Làm thêm · đỏ"),
-    ):
-        with column:
-            with st.container(key=f"schedule-legend-{color}", border=True):
-                st.caption(label)
-
-
 def render_schedule_list(student, start_date, end_date, activities=None):
     if activities is None:
         activities = load_activities(student["student_id"], start_date, end_date)
     is_week = (end_date - start_date).days == 6
     if is_week:
         st.subheader("Thời khóa biểu trong tuần")
-        st.caption(
-            f"Tuần {start_date:%d/%m}–{end_date:%d/%m/%Y} · "
-            "Cột là ngày trong tuần, hàng là giờ bắt đầu."
-        )
+        st.markdown(f"**Tuần {start_date:%d/%m}–{end_date:%d/%m/%Y}**")
     else:
         st.subheader(f"Lịch từ {start_date:%d/%m/%Y} đến {end_date:%d/%m/%Y}")
-    render_schedule_legend()
     if not activities:
         st.info("Chưa có hoạt động nào trong khoảng thời gian này.")
         return activities
@@ -535,7 +519,7 @@ def apply_custom_styles():
         [data-testid="stMetricValue"],
         [data-testid="stMetricDelta"] {
             color: #3b2924 !important;
-            font-weight: 500;
+            font-weight: 700;
         }
         [data-testid="stWidgetLabel"],
         [data-testid="stWidgetLabel"] p,
@@ -543,12 +527,12 @@ def apply_custom_styles():
         [data-testid="stCheckbox"] label,
         [data-testid="stExpander"] summary {
             color: #3b2924 !important;
-            font-weight: 600;
+            font-weight: 700;
         }
         [data-testid="stCaptionContainer"] p {
             font-size: 0.95rem;
-            color: #5a4038 !important;
-            font-weight: 500;
+            color: #3b2924 !important;
+            font-weight: 700;
         }
         [data-testid="stTextInput"] input,
         [data-testid="stNumberInput"] input,
@@ -560,11 +544,13 @@ def apply_custom_styles():
             border: 1px solid #e5c7cb !important;
             border-radius: 8px;
             -webkit-text-fill-color: #3b2924 !important;
+            font-weight: 600;
         }
         [data-testid="stTextInput"] input::placeholder,
         [data-testid="stTextArea"] textarea::placeholder {
-            color: #64748b !important;
+            color: #3b2924 !important;
             opacity: 1;
+            font-weight: 600;
         }
         [data-baseweb="select"] > div,
         [data-testid="stDateInput"] [data-baseweb="input"],
@@ -573,6 +559,10 @@ def apply_custom_styles():
             color: #3b2924 !important;
             background-color: #ffffff !important;
             border-color: #e5c7cb !important;
+        }
+        [data-baseweb="select"] * {
+            color: #3b2924 !important;
+            font-weight: 600;
         }
         [data-testid="stSelectbox"] .react-aria-ComboBox {
             color: #3b2924 !important;
@@ -667,6 +657,8 @@ def apply_custom_styles():
             white-space: nowrap !important;
             font-family: inherit;
             font-size: 0.78rem;
+            color: #3b2924 !important;
+            font-weight: 700;
         }
         div.stButton > button,
         div.stFormSubmitButton > button {
