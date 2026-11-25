@@ -9,6 +9,8 @@ import streamlit as st
 DATABASE_PATH = Path(__file__).with_name("student_planner.db")
 ACTIVITY_TYPES = ["Học", "Học trên giảng đường", "Hoạt động ngoài giờ", "Làm thêm"]
 RECURRING_ACTIVITY_TYPE = "Học trên giảng đường"
+DEFAULT_WEEK_ONE_START = date(2026, 9, 7)
+LEGACY_WEEK_ONE_START = date(2026, 9, 6)
 LEGACY_ACTIVITY_TYPES = {
     "Học trên lớp": "Học",
     "Tự học": "Học",
@@ -91,8 +93,33 @@ def initialize_database():
                 student_id TEXT PRIMARY KEY REFERENCES students(student_id),
                 week_one_start_date TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS app_migrations (
+                migration_id TEXT PRIMARY KEY
+            );
             """
         )
+        migration_id = "week_one_start_2026_09_07"
+        migration = connection.execute(
+            "SELECT 1 FROM app_migrations WHERE migration_id = ?",
+            (migration_id,),
+        ).fetchone()
+        if migration is None:
+            connection.execute(
+                """
+                UPDATE semester_settings
+                SET week_one_start_date = ?
+                WHERE week_one_start_date = ?
+                """,
+                (
+                    DEFAULT_WEEK_ONE_START.isoformat(),
+                    LEGACY_WEEK_ONE_START.isoformat(),
+                ),
+            )
+            connection.execute(
+                "INSERT INTO app_migrations (migration_id) VALUES (?)",
+                (migration_id,),
+            )
+
         activity_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(activities)")
         }
@@ -947,7 +974,12 @@ def render_student_page(students):
     week_one_start = load_semester_start_date(student["student_id"])
     semester_key = f"semester_week_one_{student['student_id']}"
     if semester_key not in st.session_state:
-        st.session_state[semester_key] = week_one_start or date(2026, 9, 6)
+        st.session_state[semester_key] = week_one_start or DEFAULT_WEEK_ONE_START
+    elif (
+        week_one_start == DEFAULT_WEEK_ONE_START
+        and st.session_state[semester_key] == LEGACY_WEEK_ONE_START
+    ):
+        st.session_state[semester_key] = DEFAULT_WEEK_ONE_START
     with st.expander("Thiết lập học kỳ"):
         selected_week_one_start = st.date_input(
             "Ngày bắt đầu tuần 1",

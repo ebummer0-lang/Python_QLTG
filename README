@@ -30,7 +30,7 @@ python -m streamlit run app.py
 - **Sinh viên:** tạo hồ sơ bằng họ tên, MSSV, mã ngành; nhập tín chỉ, GPA,
   mục tiêu học tập và thời gian biểu. Môn học trên giảng đường chỉ cần nhập ngày
   học trong tuần và giờ bắt đầu/kết thúc; lịch được lặp từ tuần 1 đến tuần 19
-  tính theo ngày bắt đầu tuần 1 đã thiết lập (mặc định 06/09/2026). Các hoạt
+  tính theo ngày bắt đầu tuần 1 đã thiết lập (mặc định 07/09/2026). Các hoạt
   động khác vẫn nhập theo ngày. Lịch tuần hiển thị ngày cụ thể, ngày hiện tại
   và số tuần học; có thể đọc tin nhắn từ cố vấn, xem thống kê và xóa hoạt động
   hoặc lịch học cố định.
