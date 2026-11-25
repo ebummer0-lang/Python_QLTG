@@ -28,20 +28,21 @@ python -m streamlit run app.py
 Ứng dụng cung cấp hai chế độ:
 
 - **Sinh viên:** tạo hồ sơ bằng họ tên, MSSV, mã ngành; nhập tín chỉ, GPA,
-  mục tiêu học tập, thêm danh mục môn theo mã và tên, rồi chọn môn khi lập
-  thời khóa biểu lặp lại từ thứ Hai đến Chủ nhật. Lịch cũ được chuyển sang thứ
-  tương ứng khi khởi chạy lần đầu. Sinh viên có thể đọc tin nhắn từ cố vấn,
-  theo dõi giờ học/làm thêm, biểu đồ phân bổ thời gian và xóa hoạt động.
+  mục tiêu học tập, thêm danh mục môn theo mã và tên, rồi lập hoạt động theo
+  thứ Hai đến Chủ nhật. TKB lặp trong 19 tuần từ ngày bắt đầu tuần 1 (mặc định
+  07/09 năm hiện tại); lịch cũ được chuyển sang thứ tương ứng khi khởi chạy lần
+  đầu. Sinh viên có thể xem tin nhắn từ cố vấn, thống kê và xóa lịch.
 - **Cố vấn học tập:** xem bảng tổng hợp lịch tuần của sinh viên, trạng thái màu
   và các gợi ý trao đổi dựa trên GPA, tín chỉ và thời gian đã nhập; soạn, gửi và
   xem lại tin nhắn gợi ý trao đổi với từng sinh viên.
 
 Dashboard hiển thị biểu mẫu thêm hoạt động, các chỉ số tổng quan, lịch tuần dạng
-lưới theo giờ từ **thứ Hai đến Chủ nhật**, không chia theo ngày/tháng và biểu đồ
-phân bổ thời gian. Hoạt động được chọn theo ba loại **Học**, **Hoạt động ngoài giờ**
-và **Làm thêm**.
+lưới theo giờ từ **thứ Hai đến Chủ nhật**, không chia theo ngày/tháng, cùng biểu
+đồ phân bổ thời gian. Hoạt động được chọn theo bốn loại **Học**, **Học trên giảng
+đường**, **Hoạt động ngoài giờ** và **Làm thêm**.
 
-Dữ liệu được lưu cục bộ trong `student_planner.db` cùng thư mục với `app.py`.
+Dữ liệu và cấu hình học kỳ được lưu trong `student_planner.db` cùng thư mục với
+`app.py`.
 Đây là bản mẫu học tập: chưa có đăng nhập/phân quyền và việc đánh giá dựa trên
 dữ liệu do người dùng nhập, không phải kết nối với hệ thống đào tạo. Khi triển
 khai trên dịch vụ cloud, cần dùng cơ sở dữ liệu bền vững riêng nếu muốn giữ lịch
