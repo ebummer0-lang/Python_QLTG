@@ -460,7 +460,6 @@ def render_schedule(student):
                 )
             )
             activity_date = None
-            st.caption("Lịch này lặp lại hằng tuần từ tuần 1 đến tuần 19.")
         else:
             title = st.text_input("Tên hoạt động")
             activity_date = st.date_input(
