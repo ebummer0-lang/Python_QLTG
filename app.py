@@ -9,6 +9,8 @@ import streamlit as st
 DATABASE_PATH = Path(__file__).with_name("student_planner.db")
 ACTIVITY_TYPES = ["Học", "Học trên giảng đường", "Hoạt động ngoài giờ", "Làm thêm"]
 RECURRING_ACTIVITY_TYPE = "Học trên giảng đường"
+SEMESTER_WEEK_ONE_START = date(2026, 9, 6)
+SEMESTER_WEEKS = 19
 WEEKDAY_LABELS = (
     "Chủ nhật",
     "Thứ 2",
@@ -69,10 +71,6 @@ def initialize_database():
                 message TEXT NOT NULL,
                 sent_at TEXT NOT NULL
             );
-            CREATE TABLE IF NOT EXISTS semester_settings (
-                student_id TEXT PRIMARY KEY REFERENCES students(student_id),
-                week_one_start_date TEXT NOT NULL
-            );
             CREATE TABLE IF NOT EXISTS recurring_activities (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 student_id TEXT NOT NULL REFERENCES students(student_id),
@@ -105,13 +103,6 @@ def load_activities(student_id, start_date, end_date):
                 (student_id, start_date.isoformat(), end_date.isoformat()),
             ).fetchall()
         ]
-        semester_settings = connection.execute(
-            """
-            SELECT week_one_start_date FROM semester_settings
-            WHERE student_id = ?
-            """,
-            (student_id,),
-        ).fetchone()
         recurring_activities = connection.execute(
             """
             SELECT * FROM recurring_activities
@@ -120,62 +111,33 @@ def load_activities(student_id, start_date, end_date):
             (student_id,),
         ).fetchall()
 
-    if semester_settings:
-        week_one_start = date.fromisoformat(
-            semester_settings["week_one_start_date"]
+    for day_offset in range((end_date - start_date).days + 1):
+        activity_date = start_date + timedelta(days=day_offset)
+        semester_week = (
+            (activity_date - SEMESTER_WEEK_ONE_START).days // 7 + 1
         )
-        for day_offset in range((end_date - start_date).days + 1):
-            activity_date = start_date + timedelta(days=day_offset)
-            semester_week = (activity_date - week_one_start).days // 7 + 1
-            if not 1 <= semester_week <= 19:
-                continue
-            weekday = (activity_date.weekday() + 1) % 7
-            for recurring in recurring_activities:
-                if recurring["weekday"] == weekday:
-                    activities.append(
-                        {
-                            "id": recurring["id"],
-                            "student_id": student_id,
-                            "activity_date": activity_date.isoformat(),
-                            "start_time": recurring["start_time"],
-                            "end_time": recurring["end_time"],
-                            "category": recurring["category"],
-                            "title": recurring["title"],
-                            "schedule_kind": "recurring",
-                            "weekday": recurring["weekday"],
-                        }
-                    )
+        if not 1 <= semester_week <= SEMESTER_WEEKS:
+            continue
+        weekday = (activity_date.weekday() + 1) % 7
+        for recurring in recurring_activities:
+            if recurring["weekday"] == weekday:
+                activities.append(
+                    {
+                        "id": recurring["id"],
+                        "student_id": student_id,
+                        "activity_date": activity_date.isoformat(),
+                        "start_time": recurring["start_time"],
+                        "end_time": recurring["end_time"],
+                        "category": recurring["category"],
+                        "title": recurring["title"],
+                        "schedule_kind": "recurring",
+                        "weekday": recurring["weekday"],
+                    }
+                )
 
     return sorted(
         activities, key=lambda activity: (activity["activity_date"], activity["start_time"])
     )
-
-
-def load_semester_start_date(student_id):
-    with get_connection() as connection:
-        settings = connection.execute(
-            """
-            SELECT week_one_start_date FROM semester_settings
-            WHERE student_id = ?
-            """,
-            (student_id,),
-        ).fetchone()
-    if settings:
-        return date.fromisoformat(settings["week_one_start_date"])
-    return None
-
-
-def save_semester_start_date(student_id, week_one_start_date):
-    with get_connection() as connection:
-        connection.execute(
-            """
-            INSERT INTO semester_settings (student_id, week_one_start_date)
-            VALUES (?, ?)
-            ON CONFLICT(student_id) DO UPDATE SET
-                week_one_start_date = excluded.week_one_start_date
-            """,
-            (student_id, week_one_start_date.isoformat()),
-        )
 
 
 def load_advisor_messages(student_id, limit=20):
@@ -347,7 +309,9 @@ def render_schedule(student):
                 )
             )
             activity_date = None
-            st.caption("Lịch này lặp lại hằng tuần từ tuần 1 đến tuần 19.")
+            st.caption(
+                f"Lịch lặp hằng tuần trong {SEMESTER_WEEKS} tuần của học kỳ."
+            )
         else:
             weekday = None
             activity_date = st.date_input(
@@ -372,17 +336,12 @@ def render_schedule(student):
             st.error("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.")
             return
 
-        semester_start = load_semester_start_date(student["student_id"])
-        if category == RECURRING_ACTIVITY_TYPE and semester_start is None:
-            st.error("Vui lòng thiết lập ngày bắt đầu tuần 1 của học kỳ trước.")
-            return
-
         if category == RECURRING_ACTIVITY_TYPE:
-            week_one_weekday = (semester_start.weekday() + 1) % 7
+            week_one_weekday = (SEMESTER_WEEK_ONE_START.weekday() + 1) % 7
             first_offset = (weekday - week_one_weekday) % 7
             occurrence_dates = [
-                semester_start + timedelta(days=first_offset + week * 7)
-                for week in range(19)
+                SEMESTER_WEEK_ONE_START + timedelta(days=first_offset + week * 7)
+                for week in range(SEMESTER_WEEKS)
             ]
         else:
             occurrence_dates = []
@@ -438,10 +397,9 @@ def render_schedule(student):
                 ).fetchone()
                 if (
                     not conflict
-                    and semester_start is not None
                     and 1
-                    <= (activity_date - semester_start).days // 7 + 1
-                    <= 19
+                    <= (activity_date - SEMESTER_WEEK_ONE_START).days // 7 + 1
+                    <= SEMESTER_WEEKS
                 ):
                     weekday = (activity_date.weekday() + 1) % 7
                     conflict = connection.execute(
@@ -494,7 +452,9 @@ def render_schedule(student):
                     ),
                 )
         if category == RECURRING_ACTIVITY_TYPE:
-            st.success("Đã thêm thời khóa biểu cố định cho 19 tuần của học kỳ.")
+            st.success(
+                f"Đã thêm thời khóa biểu cố định cho {SEMESTER_WEEKS} tuần."
+            )
         else:
             st.success("Đã thêm hoạt động vào lịch.")
         st.rerun()
@@ -861,21 +821,6 @@ def render_student_page(students):
         "Chọn hồ sơ sinh viên", list(student_options)
     )
     student = student_options[selected_name]
-
-    week_one_start = load_semester_start_date(student["student_id"])
-    semester_key = f"semester_week_one_{student['student_id']}"
-    if semester_key not in st.session_state:
-        st.session_state[semester_key] = week_one_start or date.today()
-    with st.expander("Thiết lập học kỳ"):
-        selected_week_one_start = st.date_input(
-            "Ngày bắt đầu tuần 1",
-            key=semester_key,
-        )
-        st.caption(
-            "Thời khóa biểu giảng đường sẽ lặp lại từ ngày này trong 19 tuần."
-        )
-    if selected_week_one_start != week_one_start:
-        save_semester_start_date(student["student_id"], selected_week_one_start)
 
     render_student_messages(student)
 
