@@ -7,7 +7,17 @@ import streamlit as st
 
 
 DATABASE_PATH = Path(__file__).with_name("student_planner.db")
-ACTIVITY_TYPES = ["Học", "Hoạt động ngoài giờ", "Làm thêm"]
+ACTIVITY_TYPES = ["Học", "Học trên giảng đường", "Hoạt động ngoài giờ", "Làm thêm"]
+RECURRING_ACTIVITY_TYPE = "Học trên giảng đường"
+WEEKDAY_LABELS = (
+    "Chủ nhật",
+    "Thứ 2",
+    "Thứ 3",
+    "Thứ 4",
+    "Thứ 5",
+    "Thứ 6",
+    "Thứ 7",
+)
 LEGACY_ACTIVITY_TYPES = {
     "Học trên lớp": "Học",
     "Tự học": "Học",
@@ -15,9 +25,12 @@ LEGACY_ACTIVITY_TYPES = {
 }
 ACTIVITY_COLORS = {
     "Học": "study",
+    RECURRING_ACTIVITY_TYPE: "study",
     "Hoạt động ngoài giờ": "extracurricular",
     "Làm thêm": "work",
 }
+
+
 def start_of_week(reference_date):
     return reference_date - timedelta(days=(reference_date.weekday() + 1) % 7)
 
@@ -56,6 +69,19 @@ def initialize_database():
                 message TEXT NOT NULL,
                 sent_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS semester_settings (
+                student_id TEXT PRIMARY KEY REFERENCES students(student_id),
+                week_one_start_date TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS recurring_activities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id TEXT NOT NULL REFERENCES students(student_id),
+                weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+                start_time TEXT NOT NULL,
+                end_time TEXT NOT NULL,
+                category TEXT NOT NULL,
+                title TEXT NOT NULL
+            );
             """
         )
 
@@ -69,14 +95,87 @@ def load_students():
 
 def load_activities(student_id, start_date, end_date):
     with get_connection() as connection:
-        return connection.execute(
+        activities = [
+            dict(activity, schedule_kind="single")
+            for activity in connection.execute(
+                """
+                SELECT * FROM activities
+                WHERE student_id = ? AND activity_date BETWEEN ? AND ?
+                """,
+                (student_id, start_date.isoformat(), end_date.isoformat()),
+            ).fetchall()
+        ]
+        semester_settings = connection.execute(
             """
-            SELECT * FROM activities
-            WHERE student_id = ? AND activity_date BETWEEN ? AND ?
-            ORDER BY activity_date, start_time
+            SELECT week_one_start_date FROM semester_settings
+            WHERE student_id = ?
             """,
-            (student_id, start_date.isoformat(), end_date.isoformat()),
+            (student_id,),
+        ).fetchone()
+        recurring_activities = connection.execute(
+            """
+            SELECT * FROM recurring_activities
+            WHERE student_id = ?
+            """,
+            (student_id,),
         ).fetchall()
+
+    if semester_settings:
+        week_one_start = date.fromisoformat(
+            semester_settings["week_one_start_date"]
+        )
+        for day_offset in range((end_date - start_date).days + 1):
+            activity_date = start_date + timedelta(days=day_offset)
+            semester_week = (activity_date - week_one_start).days // 7 + 1
+            if not 1 <= semester_week <= 19:
+                continue
+            weekday = (activity_date.weekday() + 1) % 7
+            for recurring in recurring_activities:
+                if recurring["weekday"] == weekday:
+                    activities.append(
+                        {
+                            "id": recurring["id"],
+                            "student_id": student_id,
+                            "activity_date": activity_date.isoformat(),
+                            "start_time": recurring["start_time"],
+                            "end_time": recurring["end_time"],
+                            "category": recurring["category"],
+                            "title": recurring["title"],
+                            "schedule_kind": "recurring",
+                            "weekday": recurring["weekday"],
+                        }
+                    )
+
+    return sorted(
+        activities, key=lambda activity: (activity["activity_date"], activity["start_time"])
+    )
+
+
+def load_semester_start_date(student_id):
+    with get_connection() as connection:
+        settings = connection.execute(
+            """
+            SELECT week_one_start_date FROM semester_settings
+            WHERE student_id = ?
+            """,
+            (student_id,),
+        ).fetchone()
+    if settings:
+        return date.fromisoformat(settings["week_one_start_date"])
+    return None
+
+
+def save_semester_start_date(student_id, week_one_start_date):
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO semester_settings (student_id, week_one_start_date)
+            VALUES (?, ?)
+            ON CONFLICT(student_id) DO UPDATE SET
+                week_one_start_date = excluded.week_one_start_date
+            """,
+            (student_id, week_one_start_date.isoformat()),
+        )
 
 
 def load_advisor_messages(student_id, limit=20):
@@ -131,7 +230,12 @@ def assess_student(student, activities, period_days=7):
     study_hours = sum(
         hours_between(item["start_time"], item["end_time"])
         for item in activities
-        if item["category"] in ("Học", "Học trên lớp", "Tự học")
+        if item["category"] in (
+            "Học",
+            "Học trên lớp",
+            "Tự học",
+            RECURRING_ACTIVITY_TYPE,
+        )
     )
     work_hours = sum(
         hours_between(item["start_time"], item["end_time"])
@@ -227,13 +331,37 @@ def render_student_registration():
 
 def render_schedule(student):
     st.subheader("Thêm hoạt động")
+    category = st.selectbox(
+        "Loại hoạt động",
+        ACTIVITY_TYPES,
+        key=f"activity_category_{student['student_id']}",
+    )
     with st.form("add_activity", clear_on_submit=True):
         title = st.text_input("Tên môn học / hoạt động")
-        category = st.selectbox("Loại hoạt động", ACTIVITY_TYPES)
-        activity_date = st.date_input("Ngày", value=date.today())
+        if category == RECURRING_ACTIVITY_TYPE:
+            weekday = WEEKDAY_LABELS.index(
+                st.selectbox(
+                    "Thứ học",
+                    WEEKDAY_LABELS,
+                    key=f"activity_weekday_{student['student_id']}",
+                )
+            )
+            activity_date = None
+            st.caption("Lịch này lặp lại hằng tuần từ tuần 1 đến tuần 19.")
+        else:
+            weekday = None
+            activity_date = st.date_input(
+                "Ngày",
+                value=date.today(),
+                key=f"activity_date_{student['student_id']}",
+            )
         time_columns = st.columns(2)
-        start = time_columns[0].time_input("Bắt đầu", value=time(8, 0), step=timedelta(minutes=30))
-        end = time_columns[1].time_input("Kết thúc", value=time(9, 0), step=timedelta(minutes=30))
+        start = time_columns[0].time_input(
+            "Bắt đầu", value=time(8, 0), step=timedelta(minutes=30)
+        )
+        end = time_columns[1].time_input(
+            "Kết thúc", value=time(9, 0), step=timedelta(minutes=30)
+        )
         submitted = st.form_submit_button("Thêm hoạt động")
 
     if submitted:
@@ -243,47 +371,144 @@ def render_schedule(student):
         if end <= start:
             st.error("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.")
             return
+
+        semester_start = load_semester_start_date(student["student_id"])
+        if category == RECURRING_ACTIVITY_TYPE and semester_start is None:
+            st.error("Vui lòng thiết lập ngày bắt đầu tuần 1 của học kỳ trước.")
+            return
+
+        if category == RECURRING_ACTIVITY_TYPE:
+            week_one_weekday = (semester_start.weekday() + 1) % 7
+            first_offset = (weekday - week_one_weekday) % 7
+            occurrence_dates = [
+                semester_start + timedelta(days=first_offset + week * 7)
+                for week in range(19)
+            ]
+        else:
+            occurrence_dates = []
+
         with get_connection() as connection:
-            conflict = connection.execute(
-                """
-                SELECT 1 FROM activities
-                WHERE student_id = ? AND activity_date = ?
-                    AND start_time < ? AND end_time > ?
-                LIMIT 1
-                """,
-                (
-                    student["student_id"],
-                    activity_date.isoformat(),
-                    end.strftime("%H:%M"),
-                    start.strftime("%H:%M"),
-                ),
-            ).fetchone()
+            if category == RECURRING_ACTIVITY_TYPE:
+                conflict = connection.execute(
+                    """
+                    SELECT 1 FROM recurring_activities
+                    WHERE student_id = ? AND weekday = ?
+                        AND start_time < ? AND end_time > ?
+                    LIMIT 1
+                    """,
+                    (
+                        student["student_id"],
+                        weekday,
+                        end.strftime("%H:%M"),
+                        start.strftime("%H:%M"),
+                    ),
+                ).fetchone()
+                if not conflict:
+                    for occurrence_date in occurrence_dates:
+                        conflict = connection.execute(
+                            """
+                            SELECT 1 FROM activities
+                            WHERE student_id = ? AND activity_date = ?
+                                AND start_time < ? AND end_time > ?
+                            LIMIT 1
+                            """,
+                            (
+                                student["student_id"],
+                                occurrence_date.isoformat(),
+                                end.strftime("%H:%M"),
+                                start.strftime("%H:%M"),
+                            ),
+                        ).fetchone()
+                        if conflict:
+                            break
+            else:
+                conflict = connection.execute(
+                    """
+                    SELECT 1 FROM activities
+                    WHERE student_id = ? AND activity_date = ?
+                        AND start_time < ? AND end_time > ?
+                    LIMIT 1
+                    """,
+                    (
+                        student["student_id"],
+                        activity_date.isoformat(),
+                        end.strftime("%H:%M"),
+                        start.strftime("%H:%M"),
+                    ),
+                ).fetchone()
+                if (
+                    not conflict
+                    and semester_start is not None
+                    and 1
+                    <= (activity_date - semester_start).days // 7 + 1
+                    <= 19
+                ):
+                    weekday = (activity_date.weekday() + 1) % 7
+                    conflict = connection.execute(
+                        """
+                        SELECT 1 FROM recurring_activities
+                        WHERE student_id = ? AND weekday = ?
+                            AND start_time < ? AND end_time > ?
+                        LIMIT 1
+                        """,
+                        (
+                            student["student_id"],
+                            weekday,
+                            end.strftime("%H:%M"),
+                            start.strftime("%H:%M"),
+                        ),
+                    ).fetchone()
             if conflict:
                 st.error("Hoạt động bị trùng giờ với một mục khác trong lịch.")
                 return
-            connection.execute(
-                """
-                INSERT INTO activities
-                    (student_id, activity_date, start_time, end_time, category, title)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    student["student_id"],
-                    activity_date.isoformat(),
-                    start.strftime("%H:%M"),
-                    end.strftime("%H:%M"),
-                    category,
-                    title.strip(),
-                ),
-            )
-        st.success("Đã thêm hoạt động vào lịch.")
+            if category == RECURRING_ACTIVITY_TYPE:
+                connection.execute(
+                    """
+                    INSERT INTO recurring_activities
+                        (student_id, weekday, start_time, end_time, category, title)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        student["student_id"],
+                        weekday,
+                        start.strftime("%H:%M"),
+                        end.strftime("%H:%M"),
+                        category,
+                        title.strip(),
+                    ),
+                )
+            else:
+                connection.execute(
+                    """
+                    INSERT INTO activities
+                        (student_id, activity_date, start_time, end_time, category, title)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        student["student_id"],
+                        activity_date.isoformat(),
+                        start.strftime("%H:%M"),
+                        end.strftime("%H:%M"),
+                        category,
+                        title.strip(),
+                    ),
+                )
+        if category == RECURRING_ACTIVITY_TYPE:
+            st.success("Đã thêm thời khóa biểu cố định cho 19 tuần của học kỳ.")
+        else:
+            st.success("Đã thêm hoạt động vào lịch.")
         st.rerun()
 
 
 def render_activity_card(activity, show_time=True):
     category = LEGACY_ACTIVITY_TYPES.get(activity["category"], activity["category"])
     color = ACTIVITY_COLORS.get(category, "extracurricular")
-    with st.container(key=f"schedule-{color}-{activity['id']}", border=True):
+    with st.container(
+        key=(
+            f"schedule-{color}-{activity['schedule_kind']}-{activity['id']}"
+        ),
+        border=True,
+    ):
         if show_time:
             st.markdown(f"**{activity['start_time']} – {activity['end_time']}**")
         st.text(activity["title"])
@@ -540,25 +765,43 @@ def render_schedule_list(student, start_date, end_date, activities=None):
     if not activities:
         return activities
 
-    delete_options = {
-        f"{item['activity_date']} | {item['start_time']} | {item['title']}": item["id"]
-        for item in activities
-    }
+    delete_options = {}
+    for item in activities:
+        if item["schedule_kind"] == "recurring":
+            label = (
+                f"Cả học kỳ · {WEEKDAY_LABELS[item['weekday']]} · "
+                f"{item['start_time']} · {item['title']}"
+            )
+        else:
+            label = (
+                f"{item['activity_date']} · {item['start_time']} · {item['title']}"
+            )
+        delete_options[label] = (item["schedule_kind"], item["id"])
     with st.expander("Quản lý hoạt động"):
         selected = st.selectbox(
-            "Chọn hoạt động cần xóa",
+            "Chọn lịch hoặc hoạt động cần xóa",
             list(delete_options),
             key=f"delete_{student['student_id']}",
         )
         if st.button(
-            "Xóa hoạt động đã chọn", key=f"delete_button_{student['student_id']}"
+            "Xóa mục đã chọn", key=f"delete_button_{student['student_id']}"
         ):
+            schedule_kind, activity_id = delete_options[selected]
+            table = (
+                "recurring_activities"
+                if schedule_kind == "recurring"
+                else "activities"
+            )
             with get_connection() as connection:
                 connection.execute(
-                    "DELETE FROM activities WHERE id = ? AND student_id = ?",
-                    (delete_options[selected], student["student_id"]),
+                    f"DELETE FROM {table} WHERE id = ? AND student_id = ?",
+                    (activity_id, student["student_id"]),
                 )
-            st.success("Đã xóa hoạt động.")
+            st.success(
+                "Đã xóa lịch cố định trong học kỳ."
+                if schedule_kind == "recurring"
+                else "Đã xóa hoạt động."
+            )
             st.rerun()
     return activities
 
@@ -618,6 +861,21 @@ def render_student_page(students):
         "Chọn hồ sơ sinh viên", list(student_options)
     )
     student = student_options[selected_name]
+
+    week_one_start = load_semester_start_date(student["student_id"])
+    semester_key = f"semester_week_one_{student['student_id']}"
+    if semester_key not in st.session_state:
+        st.session_state[semester_key] = week_one_start or date.today()
+    with st.expander("Thiết lập học kỳ"):
+        selected_week_one_start = st.date_input(
+            "Ngày bắt đầu tuần 1",
+            key=semester_key,
+        )
+        st.caption(
+            "Thời khóa biểu giảng đường sẽ lặp lại từ ngày này trong 19 tuần."
+        )
+    if selected_week_one_start != week_one_start:
+        save_semester_start_date(student["student_id"], selected_week_one_start)
 
     render_student_messages(student)
 
