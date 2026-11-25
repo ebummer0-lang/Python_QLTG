@@ -1,17 +1,20 @@
 CHỦ ĐỀ: TRANG WEB HỖ TRỢ SINH VIÊN QUẢN LÝ THỜI GIAN HỌC VÀ HOẠT ĐỘNG NGOÀI GIỜ
 Mục tiêu
-Giúp sinh viên lên kế hoạch học tập hợp lí trong ngày, tuần, tháng.
+Giúp sinh viên lên kế hoạch học tập hợp lí trong một kì học.
 Tránh tình trạng điểm kém, trượt môn.
 Giúp cố vấn học tập dễ dàng theo dõi tình trạng của sinh viên
 Tích hợp kĩ năng lập trình đã học vào sản phẩm thực tế.
 
 Chức năng
-Sinh viên đăng ký tài khoản (bao gồm tên, mssv, mã ngành)
-Nhập thời gian biểu (giờ học và hoạt động ngoài giờ học, mục tiêu học tập); tham khảo danh mục học phần tại http://sis.hust.edu.vn/ModuleProgram/CourseLists.aspx.
+Sinh viên đăng ký tài khoản (bao gồm tên, mssv, sinh viên năm mấy, số tín chỉ đã tích lũy, số tín chỉ không đạt)
+Nhập thời gian biểu (giờ học và hoạt động ngoài giờ học, GPA của kỳ học trước); tham khảo danh mục học phần tại http://sis.hust.edu.vn/ModuleProgram/CourseLists.aspx.
 Mã và tên môn được thêm vào danh mục trong ứng dụng một lần rồi chọn khi lập lịch; trang SIS cần đăng nhập và ứng dụng không tự động tải dữ liệu từ đó.
-Người học nhập số tín chỉ, ngày học và giờ làm thêm để so sánh, đánh giá sự phù hợp trong thời gian biểu.
+Người học nhập số tín chỉ, ngày học và giờ làm thêm để so sánh với kết quả học tập kỳ trước.
+Trang web dựa trên số tín chỉ đã tích lũy, số tín chỉ nợ để gửi thông báo học tập cho sinh viên bị cảnh báo mức 1(không đạt 8 tín chỉ/kỳ học), mức 2(không đạt 16 tín chỉ/kỳ học), mức 3(không đạt tổng 24 tín chỉ tính từ khi bắt đầu thời gian học tập tại trường).
 Cố vấn học tập dựa trên phân tích của trang web để gửi gợi ý về việc sắp xếp thời gian cho sinh viên.
-Trang web đánh dấu sinh viên theo màu (VD: sinh viên có kết quả thấp mà dành thời gian nhiều->đỏ)
+Trang web đánh dấu sinh viên theo màu (VD: sinh viên có kết quả thấp mà dành thời gian nhiều->đỏ, thêm note sinh viên đã bị cảnh báo ở mức mấy trong phần giao diện của cố vấn học tập)
+
+
 
 ## Chạy ứng dụng Streamlit
 
@@ -25,11 +28,18 @@ python -m streamlit run app.py
 Ứng dụng cung cấp hai chế độ:
 
 - **Sinh viên:** tạo hồ sơ bằng họ tên, MSSV, mã ngành; nhập tín chỉ, GPA,
-  mục tiêu học tập, thêm danh mục môn học theo mã và tên, rồi chọn môn khi lập
-  thời khóa biểu. Lịch tuần hiển thị từ thứ Hai đến Chủ nhật; có thể xem thêm
-  lịch theo tháng, theo dõi số giờ tự học/làm thêm và xóa hoạt động.
+  mục tiêu học tập, thêm danh mục môn theo mã và tên, rồi chọn môn khi lập
+  thời khóa biểu. Hoạt động được lập theo thứ Hai đến Chủ nhật và lặp lại hằng
+  tuần; dữ liệu lịch cũ được chuyển sang thứ tương ứng khi khởi chạy lần đầu.
+  Theo dõi giờ học/làm thêm, biểu đồ phân bổ thời gian và xóa hoạt động.
 - **Cố vấn học tập:** xem bảng tổng hợp lịch tuần của sinh viên, trạng thái màu
   và các gợi ý trao đổi dựa trên GPA, tín chỉ và thời gian đã nhập.
+
+Dashboard hiển thị biểu mẫu thêm hoạt động, các chỉ số tổng quan, lịch tuần dạng
+lưới và biểu đồ phân bổ thời gian. Lịch tuần bắt đầu từ **thứ Hai**;
+hoạt động được chọn theo ba loại **Học**, **Hoạt động ngoài giờ** và **Làm thêm**,
+với màu lần lượt là xanh dương nhạt, vàng nhạt và đỏ pastel. Giao diện dùng nền
+sáng, chữ tối dễ đọc và điểm nhấn đỏ pastel.
 
 Dữ liệu được lưu cục bộ trong `student_planner.db` cùng thư mục với `app.py`.
 Đây là bản mẫu học tập: chưa có đăng nhập/phân quyền và việc đánh giá dựa trên
