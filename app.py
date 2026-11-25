@@ -66,7 +66,7 @@ def initialize_database():
             CREATE TABLE IF NOT EXISTS activities (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 student_id TEXT NOT NULL REFERENCES students(student_id),
-                weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+                activity_date TEXT NOT NULL,
                 start_time TEXT NOT NULL,
                 end_time TEXT NOT NULL,
                 category TEXT NOT NULL,
@@ -91,43 +91,49 @@ def initialize_database():
                 category TEXT NOT NULL,
                 title TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS semester_settings (
+                student_id TEXT PRIMARY KEY REFERENCES students(student_id),
+                week_one_start_date TEXT NOT NULL
+            );
             """
         )
         activity_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(activities)")
         }
-        if "weekday" not in activity_columns:
+        if "activity_date" not in activity_columns:
             connection.execute(
                 """
-                CREATE TABLE activities_weekday (
+                INSERT INTO recurring_activities
+                    (student_id, weekday, start_time, end_time, category, title)
+                SELECT old.student_id, old.weekday, old.start_time,
+                    old.end_time, old.category, old.title
+                FROM activities
+                AS old
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM recurring_activities AS recurring
+                    WHERE recurring.student_id = old.student_id
+                        AND recurring.weekday = old.weekday
+                        AND recurring.start_time = old.start_time
+                        AND recurring.end_time = old.end_time
+                        AND recurring.category = old.category
+                        AND recurring.title = old.title
+                )
+                """
+            )
+            connection.execute(
+                "DROP TABLE activities"
+            )
+            connection.execute(
+                """
+                CREATE TABLE activities (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     student_id TEXT NOT NULL REFERENCES students(student_id),
-                    weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+                    activity_date TEXT NOT NULL,
                     start_time TEXT NOT NULL,
                     end_time TEXT NOT NULL,
                     category TEXT NOT NULL,
                     title TEXT NOT NULL
                 )
-                """
-            )
-            connection.execute(
-                """
-                INSERT INTO activities_weekday
-                    (id, student_id, weekday, start_time, end_time, category, title)
-                SELECT id, student_id,
-                    (CAST(strftime('%w', activity_date) AS INTEGER) + 6) % 7,
-                    start_time, end_time, category, title
-                FROM activities
-                """
-            )
-            connection.execute("DROP TABLE activities")
-            connection.execute(
-                "ALTER TABLE activities_weekday RENAME TO activities"
-            )
-            connection.execute(
-                """
-                UPDATE recurring_activities
-                SET weekday = (weekday + 6) % 7
                 """
             )
 
@@ -140,6 +146,19 @@ def load_students():
 
 
 def load_courses():
+    with get_connection() as connection:
+        return connection.execute(
+            "SELECT * FROM courses ORDER BY course_code"
+        ).fetchall()
+
+
+def load_activities(student_id, start_date=None, end_date=None):
+    if start_date is None and end_date is None:
+        start_date = start_of_week(date.today())
+        end_date = start_date + timedelta(days=6)
+    elif start_date is None or end_date is None:
+        raise ValueError("start_date and end_date must be provided together")
+
     with get_connection() as connection:
         activities = [
             dict(activity, schedule_kind="single")
@@ -175,7 +194,7 @@ def load_courses():
             semester_week = (activity_date - week_one_start).days // 7 + 1
             if not 1 <= semester_week <= 19:
                 continue
-            weekday = (activity_date.weekday() + 1) % 7
+            weekday = activity_date.weekday()
             for recurring in recurring_activities:
                 if recurring["weekday"] == weekday:
                     activities.append(
@@ -431,8 +450,8 @@ def render_schedule(student):
         return
 
     with st.form("add_activity", clear_on_submit=True):
-        title = st.text_input("Tên môn học / hoạt động")
         if category == RECURRING_ACTIVITY_TYPE:
+            title = st.text_input("Tên môn học / hoạt động")
             weekday = WEEKDAY_LABELS.index(
                 st.selectbox(
                     "Thứ học",
@@ -444,6 +463,10 @@ def render_schedule(student):
             st.caption("Lịch này lặp lại hằng tuần từ tuần 1 đến tuần 19.")
         else:
             title = st.text_input("Tên hoạt động")
+            activity_date = st.date_input(
+                "Ngày hoạt động",
+                key=f"activity_date_{student['student_id']}",
+            )
         if category == RECURRING_ACTIVITY_TYPE:
             st.caption("Lịch này lặp lại hằng tuần từ tuần 1 đến tuần 19.")
         time_columns = st.columns(2)
