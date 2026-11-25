@@ -33,10 +33,9 @@ python -m streamlit run app.py
   và các gợi ý trao đổi dựa trên GPA, tín chỉ và thời gian đã nhập.
 
 Dashboard hiển thị biểu mẫu thêm hoạt động, các chỉ số tổng quan, lịch tuần dạng
-lưới và biểu đồ phân bổ thời gian. Lịch tuần bắt đầu từ **Chủ nhật**;
-hoạt động được chọn theo ba loại **Học**, **Hoạt động ngoài giờ** và **Làm thêm**,
-với màu lần lượt là xanh dương nhạt, vàng nhạt và đỏ pastel. Giao diện dùng nền
-sáng, chữ tối dễ đọc và điểm nhấn đỏ pastel.
+lưới theo giờ có thể chuyển tuần/tháng, nút về hôm nay và biểu đồ phân bổ thời
+gian. Lịch tuần bắt đầu từ **Chủ nhật**; hoạt động **Học**, **Làm thêm** và
+**Ngoại khóa** được tô lần lượt xanh lá, vàng và xanh dương.
 
 Dữ liệu được lưu cục bộ trong `student_planner.db` cùng thư mục với `app.py`.
 Đây là bản mẫu học tập: chưa có đăng nhập/phân quyền và việc đánh giá dựa trên

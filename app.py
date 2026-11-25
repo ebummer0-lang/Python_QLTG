@@ -1,3 +1,4 @@
+import html
 import sqlite3
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -17,17 +18,6 @@ ACTIVITY_COLORS = {
     "Hoạt động ngoài giờ": "extracurricular",
     "Làm thêm": "work",
 }
-WEEKDAY_LABELS = (
-    "Chủ nhật",
-    "Thứ 2",
-    "Thứ 3",
-    "Thứ 4",
-    "Thứ 5",
-    "Thứ 6",
-    "Thứ 7",
-)
-
-
 def start_of_week(reference_date):
     return reference_date - timedelta(days=(reference_date.weekday() + 1) % 7)
 
@@ -253,53 +243,238 @@ def render_activity_card(activity, show_time=True):
             st.caption(category)
 
 
+def render_week_calendar(start_date, activities):
+    days = [start_date + timedelta(days=offset) for offset in range(7)]
+    start_minutes = min(
+        [8 * 60]
+        + [
+            datetime.strptime(item["start_time"], "%H:%M").hour * 60
+            for item in activities
+        ]
+    )
+    end_minutes = max(
+        [18 * 60]
+        + [
+            datetime.strptime(item["end_time"], "%H:%M").hour * 60
+            + datetime.strptime(item["end_time"], "%H:%M").minute
+            for item in activities
+        ]
+    )
+    start_hour = start_minutes // 60
+    end_hour = min(24, (end_minutes + 59) // 60)
+    if end_hour <= start_hour:
+        end_hour = min(24, start_hour + 1)
+    pixels_per_hour = 52
+    calendar_height = (end_hour - start_hour) * pixels_per_hour
+    today = date.today()
+
+    weekday_short = ("CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7")
+    header_cells = [
+        '<div class="calendar-heading calendar-time-heading"></div>'
+    ]
+    day_columns = []
+    for day in days:
+        today_class = " is-today" if day == today else ""
+        date_label = (
+            f'<span class="calendar-date{today_class}">{day.day}</span>'
+            if day == today
+            else f'<span class="calendar-date">{day.day}</span>'
+        )
+        header_cells.append(
+            f'<div class="calendar-heading{today_class}">'
+            f'<span class="calendar-weekday">{weekday_short[(day.weekday() + 1) % 7]}</span>'
+            f"{date_label}</div>"
+        )
+
+        day_events = []
+        for activity in activities:
+            if activity["activity_date"] != day.isoformat():
+                continue
+            category = LEGACY_ACTIVITY_TYPES.get(
+                activity["category"], activity["category"]
+            )
+            color = ACTIVITY_COLORS.get(category, "extracurricular")
+            start = datetime.strptime(activity["start_time"], "%H:%M")
+            end = datetime.strptime(activity["end_time"], "%H:%M")
+            top = (
+                (start.hour * 60 + start.minute - start_hour * 60)
+                * pixels_per_hour
+                / 60
+            )
+            height = max(
+                28,
+                (end - start).total_seconds() / 3600 * pixels_per_hour - 4,
+            )
+            title = html.escape(activity["title"])
+            start_label = html.escape(activity["start_time"])
+            end_label = html.escape(activity["end_time"])
+            day_events.append(
+                f'<div class="calendar-event {color}" '
+                f'style="top:{top:.1f}px;height:{height:.1f}px">'
+                f'<strong>{title}</strong>'
+                f'<span>{start_label} – {end_label}</span></div>'
+            )
+
+        today_class = " is-today" if day == today else ""
+        day_columns.append(
+            f'<div class="calendar-day{today_class}">'
+            f'{"".join(day_events)}</div>'
+        )
+
+    time_labels = "".join(
+        f'<span class="calendar-hour-label" style="top:{(hour - start_hour) * pixels_per_hour}px">'
+        f"{hour:02d}:00</span>"
+        for hour in range(start_hour, end_hour + 1)
+    )
+    activity_columns = "".join(day_columns)
+    calendar_html = f"""
+        <style>
+        .week-calendar {{
+            --line: #e2e8eb;
+            --ink: #203541;
+            --muted: #748697;
+            overflow-x: auto;
+            border-bottom: 1px solid var(--line);
+            background: #fff;
+            color: var(--ink);
+            font-family: inherit;
+        }}
+        .calendar-grid {{
+            display: grid;
+            grid-template-columns: 48px repeat(7, minmax(100px, 1fr));
+            min-width: 800px;
+        }}
+        .calendar-heading {{
+            height: 62px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            border-bottom: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 11px;
+        }}
+        .calendar-heading {{ background: #fff7f8; }}
+        .calendar-heading.is-today {{ background: #ffe9ee; }}
+        .calendar-weekday {{ white-space: nowrap; }}
+        .calendar-date {{
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #fcebf0;
+            color: var(--ink);
+            font-size: 14px;
+            font-weight: 650;
+        }}
+        .calendar-date.is-today {{
+            background: #d94f73;
+            color: #fff;
+        }}
+        .calendar-time-axis {{
+            position: relative;
+            height: {calendar_height}px;
+        }}
+        .calendar-hour-label {{
+            position: absolute;
+            right: 7px;
+            color: var(--muted);
+            font-size: 10px;
+            line-height: 16px;
+            white-space: nowrap;
+        }}
+        .calendar-day {{
+            position: relative;
+            height: {calendar_height}px;
+            border-left: 1px solid var(--line);
+            background-image: repeating-linear-gradient(
+                to bottom,
+                transparent 0,
+                transparent {pixels_per_hour - 1}px,
+                var(--line) {pixels_per_hour - 1}px,
+                var(--line) {pixels_per_hour}px
+            );
+        }}
+        .calendar-day.is-today {{ background-color: #fff7f8; }}
+        .calendar-event {{
+            position: absolute;
+            z-index: 1;
+            left: 4px;
+            right: 4px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            overflow: hidden;
+            padding: 6px 6px 4px;
+            border-left: 3px solid;
+            border-radius: 5px;
+            font-size: 10px;
+            line-height: 1.3;
+        }}
+        .calendar-event strong {{
+            overflow: hidden;
+            font-size: 10px;
+            font-weight: 650;
+            text-overflow: ellipsis;
+        }}
+        .calendar-event span {{
+            font-size: 9px;
+            white-space: nowrap;
+        }}
+        .calendar-event.study {{ border-color: #138878; background: #e8f5f1; color: #087c70; }}
+        .calendar-event.work {{ border-color: #b47420; background: #fff3df; color: #965b12; }}
+        .calendar-event.extracurricular {{ border-color: #537bc0; background: #eaf0fc; color: #3e68ae; }}
+        .calendar-legend {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 28px;
+            padding: 16px 4px 8px;
+            color: var(--muted);
+            font-size: 11px;
+        }}
+        .calendar-legend-item {{ display: flex; align-items: center; gap: 7px; }}
+        .calendar-legend-dot {{ width: 8px; height: 8px; border-radius: 2px; }}
+        .calendar-legend-dot.study {{ background: #138878; }}
+        .calendar-legend-dot.work {{ background: #d09537; }}
+        .calendar-legend-dot.extracurricular {{ background: #537bc0; }}
+        @media (max-width: 700px) {{
+            .calendar-grid {{ grid-template-columns: 42px repeat(7, minmax(90px, 1fr)); }}
+        }}
+        </style>
+        <div class="week-calendar">
+          <div class="calendar-grid">
+            {"".join(header_cells)}
+            <div class="calendar-time-axis">{time_labels}</div>
+            {activity_columns}
+          </div>
+          <div class="calendar-legend">
+            <span class="calendar-legend-item"><i class="calendar-legend-dot study"></i>Học tập</span>
+            <span class="calendar-legend-item"><i class="calendar-legend-dot work"></i>Làm thêm</span>
+            <span class="calendar-legend-item"><i class="calendar-legend-dot extracurricular"></i>Ngoại khóa</span>
+          </div>
+        </div>
+    """
+    st.markdown(calendar_html, unsafe_allow_html=True)
+
+
 def render_schedule_list(student, start_date, end_date, activities=None):
     if activities is None:
         activities = load_activities(student["student_id"], start_date, end_date)
     is_week = (end_date - start_date).days == 6
     if is_week:
-        st.subheader("Thời khóa biểu trong tuần")
-        with st.container(key="schedule-period"):
-            st.caption(
-                f"Tuần {start_date:%d/%m}–{end_date:%d/%m/%Y} · "
-                "Cột là ngày trong tuần, hàng là giờ bắt đầu."
-            )
+        render_week_calendar(start_date, activities)
     else:
         st.subheader(f"Lịch từ {start_date:%d/%m/%Y} đến {end_date:%d/%m/%Y}")
     if not activities:
         st.info("Chưa có hoạt động nào trong khoảng thời gian này.")
-        return activities
+        if not is_week:
+            return activities
 
-    if is_week:
-        activities_by_slot = {}
-        for activity in activities:
-            key = (activity["start_time"], activity["activity_date"])
-            activities_by_slot.setdefault(key, []).append(activity)
-        days = [
-            start_date + timedelta(days=offset)
-            for offset in range((end_date - start_date).days + 1)
-        ]
-        day_columns = st.columns([0.8] + [1] * len(days), gap="small")
-        day_columns[0].caption("Giờ")
-        for column, day in zip(day_columns[1:], days):
-            weekday = WEEKDAY_LABELS[(day.weekday() + 1) % 7]
-            column.markdown(f"**{weekday}**")
-            column.caption(f"{day:%d/%m}")
-        time_slots = sorted({item["start_time"] for item in activities})
-        for start_time in time_slots:
-            row = st.columns([0.8] + [1] * len(days), gap="small")
-            row[0].markdown(f"**{start_time}**")
-            for column, day in zip(row[1:], days):
-                slot_activities = activities_by_slot.get(
-                    (start_time, day.isoformat()), []
-                )
-                with column:
-                    if slot_activities:
-                        for activity in slot_activities:
-                            render_activity_card(activity, show_time=False)
-                    else:
-                        st.caption("—")
-    else:
+    if not is_week:
         activities_by_day = {}
         for activity in activities:
             activities_by_day.setdefault(activity["activity_date"], []).append(activity)
@@ -314,6 +489,9 @@ def render_schedule_list(student, start_date, end_date, activities=None):
                 for column, activity in zip(activity_columns, day_activities):
                     with column:
                         render_activity_card(activity)
+    if not activities:
+        return activities
+
     delete_options = {
         f"{item['activity_date']} | {item['start_time']} | {item['title']}": item["id"]
         for item in activities
@@ -388,31 +566,84 @@ def render_student_page(students):
         f"{student['full_name']} ({student['student_id']})": student
         for student in students
     }
-    profile_column, period_column, date_column = st.columns([1.5, 0.8, 1])
-    selected_name = profile_column.selectbox(
+    selected_name = st.selectbox(
         "Chọn hồ sơ sinh viên", list(student_options)
     )
     student = student_options[selected_name]
 
-    period = period_column.radio(
+    reference_key = f"reference_{student['student_id']}"
+    controls = st.columns([3.4, 0.6, 1, 0.6, 2], vertical_alignment="center")
+    period = controls[4].radio(
         "Xem kế hoạch",
         ["Tuần", "Tháng"],
         horizontal=True,
+        label_visibility="collapsed",
         key=f"period_{student['student_id']}",
     )
-    reference_date = date_column.date_input(
-        "Ngày xem",
-        value=date.today(),
-        key=f"reference_{student['student_id']}",
-    )
+    reference_date = st.session_state.setdefault(reference_key, date.today())
 
     if period == "Tuần":
         start_date = start_of_week(reference_date)
         end_date = start_date + timedelta(days=6)
+        period_label = (
+            f"{start_date.day} – {end_date.day} tháng {end_date.month}, "
+            f"{end_date.year}"
+            if start_date.month == end_date.month
+            else (
+                f"{start_date.day} tháng {start_date.month} – "
+                f"{end_date.day} tháng {end_date.month}, {end_date.year}"
+                if start_date.year == end_date.year
+                else f"{start_date.day} tháng {start_date.month}, {start_date.year} – "
+                f"{end_date.day} tháng {end_date.month}, {end_date.year}"
+            )
+        )
+        heading = (
+            "Kế hoạch tuần này"
+            if start_date <= date.today() <= end_date
+            else "Kế hoạch tuần"
+        )
+        step_days = 7
     else:
         start_date = reference_date.replace(day=1)
         next_month = (start_date.replace(day=28) + timedelta(days=4)).replace(day=1)
         end_date = next_month - timedelta(days=1)
+        period_label = f"Tháng {start_date.month}, {start_date.year}"
+        heading = (
+            "Kế hoạch tháng này"
+            if (start_date.year, start_date.month)
+            == (date.today().year, date.today().month)
+            else "Kế hoạch tháng"
+        )
+        step_days = 0
+
+    controls[0].markdown(
+        f'<div style="font-size:22px;font-weight:650;line-height:1.25;color:#203541">'
+        f"{html.escape(heading)}</div>"
+        f'<div style="font-size:12px;color:#748697;margin-top:5px">'
+        f"{html.escape(period_label)}</div>",
+        unsafe_allow_html=True,
+    )
+    if controls[1].button("‹", key=f"calendar_previous_{student['student_id']}"):
+        if period == "Tuần":
+            reference_date -= timedelta(days=step_days)
+        else:
+            reference_date = (
+                reference_date.replace(day=1) - timedelta(days=1)
+            ).replace(day=1)
+        st.session_state[reference_key] = reference_date
+        st.rerun()
+    if controls[2].button("Hôm nay", key=f"calendar_today_{student['student_id']}"):
+        st.session_state[reference_key] = date.today()
+        st.rerun()
+    if controls[3].button("›", key=f"calendar_next_{student['student_id']}"):
+        if period == "Tuần":
+            reference_date += timedelta(days=step_days)
+        else:
+            reference_date = (
+                reference_date.replace(day=28) + timedelta(days=4)
+            ).replace(day=1)
+        st.session_state[reference_key] = reference_date
+        st.rerun()
 
     activities = load_activities(student["student_id"], start_date, end_date)
     status, study_hours, work_hours, total_hours, warnings = assess_student(
@@ -425,23 +656,22 @@ def render_student_page(students):
     if student["learning_goal"]:
         st.caption(f"Mục tiêu: {student['learning_goal']}")
 
+    with st.expander("Thêm hoạt động"):
+        render_schedule(student)
+
+    render_schedule_list(student, start_date, end_date, activities)
+
     metric_columns = st.columns(3)
     metric_columns[0].metric("Tổng giờ đã lên lịch", f"{total_hours:.1f} giờ")
     metric_columns[1].metric("Tín chỉ", student["credits"])
     metric_columns[2].metric("Hoạt động", len(activities))
 
-    form_column, dashboard_column = st.columns([0.85, 1.9], gap="large")
-    with form_column:
-        render_schedule(student)
-
-    with dashboard_column:
-        render_schedule_list(student, start_date, end_date, activities)
-        render_time_distribution(study_hours, total_hours)
-        st.markdown(f"**Tình trạng kế hoạch:** {status}")
-        if warnings:
-            with st.expander("Gợi ý sắp xếp thời gian"):
-                for warning in warnings:
-                    st.write(f"- {warning}")
+    render_time_distribution(study_hours, total_hours)
+    st.markdown(f"**Tình trạng kế hoạch:** {status}")
+    if warnings:
+        with st.expander("Gợi ý sắp xếp thời gian"):
+            for warning in warnings:
+                st.write(f"- {warning}")
 
 
 def render_advisor_page(students):
@@ -651,18 +881,18 @@ def apply_custom_styles():
             box-shadow: 0 5px 18px rgba(132, 59, 50, 0.05);
         }
         div[class*="st-key-schedule-study"] {
-            background: #e8f1fc;
-            border-color: #bfd5f1;
+            background: #e8f5f1;
+            border-color: #b7ddd3;
             color: #3b2924;
         }
         div[class*="st-key-schedule-extracurricular"] {
-            background: #fff5d9;
-            border-color: #f0dda0;
+            background: #eaf0fc;
+            border-color: #c5d4f1;
             color: #3b2924;
         }
         div[class*="st-key-schedule-work"] {
-            background: #fdebed;
-            border-color: #efc3c8;
+            background: #fff3df;
+            border-color: #f0d7ad;
             color: #3b2924;
         }
         div[class*="st-key-schedule-study-"],
