@@ -1,3 +1,4 @@
+import html
 import sqlite3
 from datetime import datetime, time, timedelta
 from pathlib import Path
@@ -60,6 +61,12 @@ def initialize_database():
                 course_code TEXT PRIMARY KEY,
                 course_name TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS advisor_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id TEXT NOT NULL REFERENCES students(student_id),
+                message TEXT NOT NULL,
+                sent_at TEXT NOT NULL
+            );
             """
         )
         activity_columns = {
@@ -119,6 +126,48 @@ def load_activities(student_id):
             """,
             (student_id,),
         ).fetchall()
+
+
+def load_advisor_messages(student_id, limit=20):
+    with get_connection() as connection:
+        return connection.execute(
+            """
+            SELECT message, sent_at FROM advisor_messages
+            WHERE student_id = ?
+            ORDER BY sent_at DESC, id DESC
+            LIMIT ?
+            """,
+            (student_id, limit),
+        ).fetchall()
+
+
+def send_advisor_message(student_id, message):
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO advisor_messages (student_id, message, sent_at)
+            VALUES (?, ?, ?)
+            """,
+            (
+                student_id,
+                message,
+                datetime.now().astimezone().isoformat(timespec="seconds"),
+            ),
+        )
+
+
+def render_student_messages(student):
+    messages = load_advisor_messages(student["student_id"])
+    st.subheader("Tin nhắn từ cố vấn học tập")
+    if not messages:
+        st.info("Bạn chưa có tin nhắn nào từ cố vấn học tập.")
+        return
+
+    for item in messages:
+        sent_at = datetime.fromisoformat(item["sent_at"])
+        with st.container(border=True):
+            st.caption(f"Cố vấn học tập · {sent_at:%d/%m/%Y %H:%M}")
+            st.write(item["message"])
 
 
 def hours_between(start_time, end_time):
@@ -358,28 +407,202 @@ def render_activity_card(activity, show_time=True):
             st.caption(category)
 
 
+def render_week_calendar(activities):
+    start_minutes = min(
+        [8 * 60]
+        + [
+            datetime.strptime(item["start_time"], "%H:%M").hour * 60
+            for item in activities
+        ]
+    )
+    end_minutes = max(
+        [18 * 60]
+        + [
+            datetime.strptime(item["end_time"], "%H:%M").hour * 60
+            + datetime.strptime(item["end_time"], "%H:%M").minute
+            for item in activities
+        ]
+    )
+    start_hour = start_minutes // 60
+    end_hour = min(24, (end_minutes + 59) // 60)
+    if end_hour <= start_hour:
+        end_hour = min(24, start_hour + 1)
+    pixels_per_hour = 52
+    calendar_height = (end_hour - start_hour) * pixels_per_hour
+    weekday_short = WEEKDAY_LABELS
+    header_cells = [
+        '<div class="calendar-heading calendar-time-heading"></div>'
+    ]
+    day_columns = []
+    for weekday_index, weekday in enumerate(weekday_short):
+        header_cells.append(
+            f'<div class="calendar-heading">'
+            f'<span class="calendar-weekday">{html.escape(weekday)}</span></div>'
+        )
+
+        day_events = []
+        for activity in activities:
+            if activity["weekday"] != weekday_index:
+                continue
+            category = LEGACY_ACTIVITY_TYPES.get(
+                activity["category"], activity["category"]
+            )
+            color = ACTIVITY_COLORS.get(category, "extracurricular")
+            start = datetime.strptime(activity["start_time"], "%H:%M")
+            end = datetime.strptime(activity["end_time"], "%H:%M")
+            top = (
+                (start.hour * 60 + start.minute - start_hour * 60)
+                * pixels_per_hour
+                / 60
+            )
+            height = max(
+                28,
+                (end - start).total_seconds() / 3600 * pixels_per_hour - 4,
+            )
+            title = html.escape(activity["title"])
+            start_label = html.escape(activity["start_time"])
+            end_label = html.escape(activity["end_time"])
+            day_events.append(
+                f'<div class="calendar-event {color}" '
+                f'style="top:{top:.1f}px;height:{height:.1f}px">'
+                f'<strong>{title}</strong>'
+                f'<span>{start_label} – {end_label}</span></div>'
+            )
+
+        day_columns.append(
+            '<div class="calendar-day">'
+            f'{"".join(day_events)}</div>'
+        )
+
+    time_labels = "".join(
+        f'<span class="calendar-hour-label" style="top:{(hour - start_hour) * pixels_per_hour}px">'
+        f"{hour:02d}:00</span>"
+        for hour in range(start_hour, end_hour + 1)
+    )
+    activity_columns = "".join(day_columns)
+    calendar_html = f"""
+        <style>
+        .week-calendar {{
+            --line: #e2e8eb;
+            --ink: #203541;
+            --muted: #748697;
+            overflow-x: auto;
+            border-bottom: 1px solid var(--line);
+            background: #fff;
+            color: var(--ink);
+            font-family: inherit;
+        }}
+        .calendar-grid {{
+            display: grid;
+            grid-template-columns: 48px repeat(7, minmax(100px, 1fr));
+            min-width: 800px;
+        }}
+        .calendar-heading {{
+            height: 62px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            border-bottom: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 11px;
+        }}
+        .calendar-heading {{ background: #fff7f8; }}
+        .calendar-weekday {{ white-space: nowrap; }}
+        .calendar-time-axis {{
+            position: relative;
+            height: {calendar_height}px;
+        }}
+        .calendar-hour-label {{
+            position: absolute;
+            right: 7px;
+            color: var(--muted);
+            font-size: 10px;
+            line-height: 16px;
+            white-space: nowrap;
+        }}
+        .calendar-day {{
+            position: relative;
+            height: {calendar_height}px;
+            border-left: 1px solid var(--line);
+            background-image: repeating-linear-gradient(
+                to bottom,
+                transparent 0,
+                transparent {pixels_per_hour - 1}px,
+                var(--line) {pixels_per_hour - 1}px,
+                var(--line) {pixels_per_hour}px
+            );
+        }}
+        .calendar-event {{
+            position: absolute;
+            z-index: 1;
+            left: 4px;
+            right: 4px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            overflow: hidden;
+            padding: 6px 6px 4px;
+            border-left: 3px solid;
+            border-radius: 5px;
+            font-size: 10px;
+            line-height: 1.3;
+        }}
+        .calendar-event strong {{
+            overflow: hidden;
+            font-size: 10px;
+            font-weight: 650;
+            text-overflow: ellipsis;
+        }}
+        .calendar-event span {{
+            font-size: 9px;
+            white-space: nowrap;
+        }}
+        .calendar-event.study {{ border-color: #138878; background: #e8f5f1; color: #087c70; }}
+        .calendar-event.work {{ border-color: #b47420; background: #fff3df; color: #965b12; }}
+        .calendar-event.extracurricular {{ border-color: #537bc0; background: #eaf0fc; color: #3e68ae; }}
+        .calendar-legend {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 28px;
+            padding: 16px 4px 8px;
+            color: var(--muted);
+            font-size: 11px;
+        }}
+        .calendar-legend-item {{ display: flex; align-items: center; gap: 7px; }}
+        .calendar-legend-dot {{ width: 8px; height: 8px; border-radius: 2px; }}
+        .calendar-legend-dot.study {{ background: #138878; }}
+        .calendar-legend-dot.work {{ background: #d09537; }}
+        .calendar-legend-dot.extracurricular {{ background: #537bc0; }}
+        @media (max-width: 700px) {{
+            .calendar-grid {{ grid-template-columns: 42px repeat(7, minmax(90px, 1fr)); }}
+        }}
+        </style>
+        <div class="week-calendar">
+          <div class="calendar-grid">
+            {"".join(header_cells)}
+            <div class="calendar-time-axis">{time_labels}</div>
+            {activity_columns}
+          </div>
+          <div class="calendar-legend">
+            <span class="calendar-legend-item"><i class="calendar-legend-dot study"></i>Học tập</span>
+            <span class="calendar-legend-item"><i class="calendar-legend-dot work"></i>Làm thêm</span>
+            <span class="calendar-legend-item"><i class="calendar-legend-dot extracurricular"></i>Ngoại khóa</span>
+          </div>
+        </div>
+    """
+    st.markdown(calendar_html, unsafe_allow_html=True)
+
+
 def render_schedule_list(student, activities=None):
     if activities is None:
         activities = load_activities(student["student_id"])
     st.subheader("Thời khóa biểu trong tuần (Thứ 2 – Chủ nhật)")
+    render_week_calendar(activities)
     if not activities:
         st.info("Chưa có hoạt động nào trong tuần.")
-    day_columns = st.columns(len(WEEKDAY_LABELS), gap="small")
-    activities_by_day = {}
-    for activity in activities:
-        activities_by_day.setdefault(activity["weekday"], []).append(activity)
-
-    for day_index, (column, weekday) in enumerate(zip(day_columns, WEEKDAY_LABELS)):
-        column.markdown(f"**{weekday}**")
-        day_activities = activities_by_day.get(day_index, [])
-        if day_activities:
-            for activity in day_activities:
-                with column:
-                    render_activity_card(activity)
-        else:
-            column.caption("—")
-
-    if not activities:
         return activities
 
     delete_options = {
@@ -409,7 +632,8 @@ def render_schedule_list(student, activities=None):
 def render_time_distribution(study_hours, total_hours):
     st.subheader("Phân bổ thời gian")
     if total_hours <= 0:
-        st.info("Thêm hoạt động để xem phân bổ thời gian.")
+        with st.container(key="distribution-empty-state"):
+            st.info("Thêm hoạt động để xem phân bổ thời gian.")
         return
 
     other_hours = total_hours - study_hours
@@ -456,8 +680,12 @@ def render_student_page(students):
         f"{student['full_name']} ({student['student_id']})": student
         for student in students
     }
-    selected_name = st.selectbox("Chọn hồ sơ sinh viên", list(student_options))
+    selected_name = st.selectbox(
+        "Chọn hồ sơ sinh viên", list(student_options)
+    )
     student = student_options[selected_name]
+
+    render_student_messages(student)
 
     activities = load_activities(student["student_id"])
     status, study_hours, work_hours, total_hours, warnings = assess_student(
@@ -470,24 +698,22 @@ def render_student_page(students):
     if student["learning_goal"]:
         st.caption(f"Mục tiêu: {student['learning_goal']}")
 
+    with st.expander("Thêm hoạt động"):
+        render_schedule(student)
+
+    render_schedule_list(student, activities)
+
     metric_columns = st.columns(3)
     metric_columns[0].metric("Tổng giờ đã lên lịch", f"{total_hours:.1f} giờ")
     metric_columns[1].metric("Tín chỉ", student["credits"])
     metric_columns[2].metric("Hoạt động", len(activities))
 
-    form_column, dashboard_column = st.columns([0.85, 1.9], gap="large")
-    with form_column:
-        render_schedule(student)
-
-    with dashboard_column:
-        render_schedule_list(student, activities)
-        render_time_distribution(study_hours, total_hours)
-        status_color = {"Đỏ": "red", "Vàng": "orange", "Xanh": "green"}[status]
-        st.markdown(f"**Tình trạng kế hoạch:** :{status_color}[{status}]")
-        if warnings:
-            with st.expander("Gợi ý sắp xếp thời gian"):
-                for warning in warnings:
-                    st.write(f"- {warning}")
+    render_time_distribution(study_hours, total_hours)
+    st.markdown(f"**Tình trạng kế hoạch:** {status}")
+    if warnings:
+        with st.expander("Gợi ý sắp xếp thời gian"):
+            for warning in warnings:
+                st.write(f"- {warning}")
 
 
 def render_advisor_page(students):
@@ -532,6 +758,61 @@ def render_advisor_page(students):
                 if student["learning_goal"]:
                     st.write(f"**Mục tiêu:** {student['learning_goal']}")
 
+    st.subheader("Gửi tin nhắn gợi ý trao đổi")
+    student_options = {
+        f"{student['full_name']} ({student['student_id']})": student
+        for student in students
+    }
+    recipient_label = st.selectbox(
+        "Sinh viên nhận tin nhắn",
+        list(student_options),
+        key="advisor_message_recipient",
+    )
+    recipient = student_options[recipient_label]
+    recipient_activities = load_activities(recipient["student_id"])
+    _, _, _, _, recipient_warnings = assess_student(
+        recipient, recipient_activities
+    )
+    suggested_topic = (
+        recipient_warnings[0]
+        if recipient_warnings
+        else "Mình muốn hỏi thăm tiến độ học tập và kế hoạch trong tuần này của bạn."
+    )
+    draft_key = f"advisor_message_draft_{recipient['student_id']}"
+    if draft_key not in st.session_state:
+        st.session_state[draft_key] = (
+            f"Chào {recipient['full_name']}, {suggested_topic} "
+            "Bạn có thể chia sẻ thêm về những khó khăn hiện tại và thời gian "
+            "phù hợp để mình cùng trao đổi kế hoạch hỗ trợ không?"
+        )
+    with st.form(f"advisor_message_form_{recipient['student_id']}"):
+        message = st.text_area(
+            "Nội dung tin nhắn",
+            key=draft_key,
+            max_chars=2000,
+            height=130,
+        )
+        submitted = st.form_submit_button(
+            "Gửi tin nhắn", key="send_advisor_message_submit"
+        )
+    if submitted:
+        if not message.strip():
+            st.error("Vui lòng nhập nội dung tin nhắn.")
+        else:
+            send_advisor_message(recipient["student_id"], message.strip())
+            st.success(f"Đã gửi tin nhắn cho {recipient['full_name']}.")
+
+    sent_messages = load_advisor_messages(recipient["student_id"])
+    if sent_messages:
+        with st.expander(
+            f"Tin nhắn đã gửi cho {recipient['full_name']} "
+            f"({len(sent_messages)})"
+        ):
+            for item in sent_messages:
+                sent_at = datetime.fromisoformat(item["sent_at"])
+                st.caption(f"Đã gửi · {sent_at:%d/%m/%Y %H:%M}")
+                st.write(item["message"])
+
 
 def apply_custom_styles():
     st.markdown(
@@ -544,8 +825,11 @@ def apply_custom_styles():
             color: #3b2924;
         }
         [data-testid="stAppViewContainer"] {
-            background: linear-gradient(120deg, #fff7f7 0%, #ffffff 58%, #fffafa 100%);
+            background: linear-gradient(135deg, #fff1f3 0%, #fff7f8 52%, #ffeff2 100%);
             color: #3b2924;
+        }
+        [data-testid="stMain"] {
+            background: linear-gradient(135deg, #fff1f3 0%, #fff7f8 52%, #ffeff2 100%);
         }
         [data-testid="stHeader"] {
             background: rgba(255, 255, 255, 0.88);
@@ -580,6 +864,21 @@ def apply_custom_styles():
             font-size: 0.95rem;
             color: #3b2924 !important;
             font-weight: 700;
+        }
+        div[class*="st-key-schedule-period"] [data-testid="stCaptionContainer"] p {
+            color: #3b2924 !important;
+            font-size: 0.92rem;
+            font-weight: 400;
+            line-height: 1.5;
+        }
+        div[class*="st-key-distribution-empty-state"] [data-testid="stAlert"] {
+            background: linear-gradient(120deg, #fff0f2 0%, #fff7f8 100%);
+            border: 1px solid #f0c5cc;
+            border-radius: 12px;
+        }
+        div[class*="st-key-distribution-empty-state"] [data-testid="stAlert"] p {
+            color: #3b2924 !important;
+            font-weight: 400;
         }
         [data-testid="stTextInput"] input,
         [data-testid="stNumberInput"] input,
@@ -640,7 +939,8 @@ def apply_custom_styles():
             background-color: #fff0f1 !important;
         }
         h1 {
-            color: #3b2924;
+            color: #a84355 !important;
+            -webkit-text-fill-color: #a84355 !important;
             font-weight: 800;
             letter-spacing: -0.035em;
         }
@@ -675,19 +975,19 @@ def apply_custom_styles():
             box-shadow: 0 5px 18px rgba(132, 59, 50, 0.05);
         }
         div[class*="st-key-schedule-study"] {
-            background: #e8f1fc;
-            border-color: #bfd5f1;
-            color: #28527d;
+            background: #e8f5f1;
+            border-color: #b7ddd3;
+            color: #3b2924;
         }
         div[class*="st-key-schedule-extracurricular"] {
-            background: #fff5d9;
-            border-color: #f0dda0;
-            color: #765914;
+            background: #eaf0fc;
+            border-color: #c5d4f1;
+            color: #3b2924;
         }
         div[class*="st-key-schedule-work"] {
-            background: #fdebed;
-            border-color: #efc3c8;
-            color: #8b3f49;
+            background: #fff3df;
+            border-color: #f0d7ad;
+            color: #3b2924;
         }
         div[class*="st-key-schedule-study-"],
         div[class*="st-key-schedule-extracurricular-"],
@@ -711,20 +1011,20 @@ def apply_custom_styles():
         div.stFormSubmitButton > button {
             border: 1px solid #e9c2c7;
             border-radius: 10px;
-            color: #783c45 !important;
-            -webkit-text-fill-color: #783c45;
+            color: #3b2924 !important;
+            -webkit-text-fill-color: #3b2924;
             background: linear-gradient(120deg, #f8e3e5 0%, #f3d9dc 100%);
             font-weight: 600;
             transition: transform 120ms ease, box-shadow 120ms ease;
         }
         div.stButton > button *,
         div.stFormSubmitButton > button * {
-            color: #783c45 !important;
-            -webkit-text-fill-color: #783c45;
+            color: #3b2924 !important;
+            -webkit-text-fill-color: #3b2924;
         }
         div.stButton > button:hover,
         div.stFormSubmitButton > button:hover {
-            color: #71343d !important;
+            color: #3b2924 !important;
             background: linear-gradient(120deg, #f1d0d4 0%, #ecc3c8 100%);
             box-shadow: 0 5px 14px rgba(164, 71, 48, 0.12);
             transform: translateY(-1px);

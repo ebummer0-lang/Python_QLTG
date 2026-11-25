@@ -29,18 +29,20 @@ python -m streamlit run app.py
 
 - **Sinh viên:** tạo hồ sơ bằng họ tên, MSSV, mã ngành; nhập tín chỉ, GPA,
   mục tiêu học tập, thêm danh mục môn theo mã và tên, rồi chọn môn khi lập
-  thời khóa biểu. Hoạt động được lập theo thứ Hai đến Chủ nhật và lặp lại hằng
-  tuần; dữ liệu lịch cũ được chuyển sang thứ tương ứng khi khởi chạy lần đầu.
-  Theo dõi giờ học/làm thêm, biểu đồ phân bổ thời gian và xóa hoạt động.
+  thời khóa biểu lặp lại từ thứ Hai đến Chủ nhật. Lịch cũ được chuyển sang thứ
+  tương ứng khi khởi chạy lần đầu. Sinh viên có thể đọc tin nhắn từ cố vấn,
+  theo dõi giờ học/làm thêm, biểu đồ phân bổ thời gian và xóa hoạt động.
 - **Cố vấn học tập:** xem bảng tổng hợp lịch tuần của sinh viên, trạng thái màu
-  và các gợi ý trao đổi dựa trên GPA, tín chỉ và thời gian đã nhập.
+  và các gợi ý trao đổi dựa trên GPA, tín chỉ và thời gian đã nhập; soạn, gửi và
+  xem lại tin nhắn gợi ý trao đổi với từng sinh viên.
 
 Dashboard hiển thị biểu mẫu thêm hoạt động, các chỉ số tổng quan, lịch tuần dạng
-lưới và biểu đồ phân bổ thời gian. Lịch tuần bắt đầu từ **thứ Hai**;
-hoạt động được chọn theo ba loại **Học**, **Hoạt động ngoài giờ** và **Làm thêm**,
-với màu lần lượt là xanh dương nhạt, vàng nhạt và đỏ pastel. Giao diện dùng nền
-sáng, chữ tối dễ đọc và điểm nhấn đỏ pastel.
+lưới theo giờ từ **thứ Hai đến Chủ nhật**, không chia theo ngày/tháng và biểu đồ
+phân bổ thời gian. Hoạt động được chọn theo ba loại **Học**, **Hoạt động ngoài giờ**
+và **Làm thêm**.
 
 Dữ liệu được lưu cục bộ trong `student_planner.db` cùng thư mục với `app.py`.
 Đây là bản mẫu học tập: chưa có đăng nhập/phân quyền và việc đánh giá dựa trên
-dữ liệu do người dùng nhập, không phải kết nối với hệ thống đào tạo.
+dữ liệu do người dùng nhập, không phải kết nối với hệ thống đào tạo. Khi triển
+khai trên dịch vụ cloud, cần dùng cơ sở dữ liệu bền vững riêng nếu muốn giữ lịch
+và tin nhắn qua các lần khởi động lại ứng dụng.
