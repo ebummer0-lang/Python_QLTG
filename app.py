@@ -50,6 +50,12 @@ def initialize_database():
                 category TEXT NOT NULL,
                 title TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS advisor_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id TEXT NOT NULL REFERENCES students(student_id),
+                message TEXT NOT NULL,
+                sent_at TEXT NOT NULL
+            );
             """
         )
 
@@ -71,6 +77,48 @@ def load_activities(student_id, start_date, end_date):
             """,
             (student_id, start_date.isoformat(), end_date.isoformat()),
         ).fetchall()
+
+
+def load_advisor_messages(student_id, limit=20):
+    with get_connection() as connection:
+        return connection.execute(
+            """
+            SELECT message, sent_at FROM advisor_messages
+            WHERE student_id = ?
+            ORDER BY sent_at DESC, id DESC
+            LIMIT ?
+            """,
+            (student_id, limit),
+        ).fetchall()
+
+
+def send_advisor_message(student_id, message):
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO advisor_messages (student_id, message, sent_at)
+            VALUES (?, ?, ?)
+            """,
+            (
+                student_id,
+                message,
+                datetime.now().astimezone().isoformat(timespec="seconds"),
+            ),
+        )
+
+
+def render_student_messages(student):
+    messages = load_advisor_messages(student["student_id"])
+    st.subheader("Tin nhắn từ cố vấn học tập")
+    if not messages:
+        st.info("Bạn chưa có tin nhắn nào từ cố vấn học tập.")
+        return
+
+    for item in messages:
+        sent_at = datetime.fromisoformat(item["sent_at"])
+        with st.container(border=True):
+            st.caption(f"Cố vấn học tập · {sent_at:%d/%m/%Y %H:%M}")
+            st.write(item["message"])
 
 
 def hours_between(start_time, end_time):
@@ -571,6 +619,8 @@ def render_student_page(students):
     )
     student = student_options[selected_name]
 
+    render_student_messages(student)
+
     reference_key = f"reference_{student['student_id']}"
     controls = st.columns([3.4, 0.6, 1, 0.6, 2], vertical_alignment="center")
     period = controls[4].radio(
@@ -718,6 +768,63 @@ def render_advisor_page(students):
                     st.write(f"- {warning}")
                 if student["learning_goal"]:
                     st.write(f"**Mục tiêu:** {student['learning_goal']}")
+
+    st.subheader("Gửi tin nhắn gợi ý trao đổi")
+    student_options = {
+        f"{student['full_name']} ({student['student_id']})": student
+        for student in students
+    }
+    recipient_label = st.selectbox(
+        "Sinh viên nhận tin nhắn",
+        list(student_options),
+        key="advisor_message_recipient",
+    )
+    recipient = student_options[recipient_label]
+    recipient_activities = load_activities(
+        recipient["student_id"], start_date, end_date
+    )
+    _, _, _, _, recipient_warnings = assess_student(
+        recipient, recipient_activities
+    )
+    suggested_topic = (
+        recipient_warnings[0]
+        if recipient_warnings
+        else "Mình muốn hỏi thăm tiến độ học tập và kế hoạch trong tuần này của bạn."
+    )
+    draft_key = f"advisor_message_draft_{recipient['student_id']}"
+    if draft_key not in st.session_state:
+        st.session_state[draft_key] = (
+            f"Chào {recipient['full_name']}, {suggested_topic} "
+            "Bạn có thể chia sẻ thêm về những khó khăn hiện tại và thời gian "
+            "phù hợp để mình cùng trao đổi kế hoạch hỗ trợ không?"
+        )
+    with st.form(f"advisor_message_form_{recipient['student_id']}"):
+        message = st.text_area(
+            "Nội dung tin nhắn",
+            key=draft_key,
+            max_chars=2000,
+            height=130,
+        )
+        submitted = st.form_submit_button(
+            "Gửi tin nhắn", key="send_advisor_message_submit"
+        )
+    if submitted:
+        if not message.strip():
+            st.error("Vui lòng nhập nội dung tin nhắn.")
+        else:
+            send_advisor_message(recipient["student_id"], message.strip())
+            st.success(f"Đã gửi tin nhắn cho {recipient['full_name']}.")
+
+    sent_messages = load_advisor_messages(recipient["student_id"])
+    if sent_messages:
+        with st.expander(
+            f"Tin nhắn đã gửi cho {recipient['full_name']} "
+            f"({len(sent_messages)})"
+        ):
+            for item in sent_messages:
+                sent_at = datetime.fromisoformat(item["sent_at"])
+                st.caption(f"Đã gửi · {sent_at:%d/%m/%Y %H:%M}")
+                st.write(item["message"])
 
 
 def apply_custom_styles():
