@@ -70,10 +70,6 @@ def initialize_database():
                 category TEXT NOT NULL,
                 title TEXT NOT NULL
             );
-            CREATE TABLE IF NOT EXISTS courses (
-                course_code TEXT PRIMARY KEY,
-                course_name TEXT NOT NULL
-            );
             CREATE TABLE IF NOT EXISTS advisor_messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 student_id TEXT NOT NULL REFERENCES students(student_id),
@@ -165,13 +161,6 @@ def load_students():
     with get_connection() as connection:
         return connection.execute(
             "SELECT * FROM students ORDER BY full_name"
-        ).fetchall()
-
-
-def load_courses():
-    with get_connection() as connection:
-        return connection.execute(
-            "SELECT * FROM courses ORDER BY course_code"
         ).fetchall()
 
 
@@ -422,63 +411,21 @@ def render_student_registration():
 
 
 def render_schedule(student):
-    with st.expander("Quản lý danh mục môn học"):
-        with st.form("add_course", clear_on_submit=True):
-            course_code = st.text_input("Mã môn học")
-            course_name = st.text_input("Tên môn học")
-            course_submitted = st.form_submit_button("Thêm môn học")
-
-        if course_submitted:
-            course_code = course_code.strip().upper()
-            course_name = course_name.strip()
-            if not course_code or not course_name:
-                st.error("Vui lòng nhập cả mã và tên môn học.")
-            else:
-                with get_connection() as connection:
-                    existing = connection.execute(
-                        "SELECT 1 FROM courses WHERE course_code = ?",
-                        (course_code,),
-                    ).fetchone()
-                    if existing:
-                        st.error("Mã môn học này đã có trong danh mục.")
-                    else:
-                        connection.execute(
-                            "INSERT INTO courses (course_code, course_name) VALUES (?, ?)",
-                            (course_code, course_name),
-                        )
-                if not existing:
-                    st.success("Đã thêm môn học vào danh mục.")
-                    st.rerun()
-
-        courses = load_courses()
-        if courses:
-            st.dataframe(
-                [
-                    {"Mã môn": course["course_code"], "Tên môn": course["course_name"]}
-                    for course in courses
-                ],
-                use_container_width=True,
-                hide_index=True,
-            )
-        else:
-            st.caption(
-                "Danh mục đang trống. Hãy thêm môn học trước khi lập lịch học trên lớp."
-            )
-
     st.subheader("Thêm hoạt động")
     category = st.selectbox(
         "Loại hoạt động",
         ACTIVITY_TYPES,
         key=f"activity_category_{student['student_id']}",
     )
-    courses = load_courses() if category == "Học" else []
-    if category == "Học" and not courses:
-        st.info("Hãy thêm mã và tên môn học vào danh mục trước khi lập lịch.")
-        return
 
     with st.form("add_activity", clear_on_submit=True):
+        title_label = (
+            "Tên môn học / hoạt động"
+            if category in ("Học", RECURRING_ACTIVITY_TYPE)
+            else "Tên hoạt động"
+        )
+        title = st.text_input(title_label)
         if category == RECURRING_ACTIVITY_TYPE:
-            title = st.text_input("Tên môn học / hoạt động")
             weekday = WEEKDAY_LABELS.index(
                 st.selectbox(
                     "Ngày học",
@@ -488,7 +435,6 @@ def render_schedule(student):
             )
             activity_date = None
         else:
-            title = st.text_input("Tên hoạt động")
             activity_date = st.date_input(
                 "Ngày hoạt động",
                 key=f"activity_date_{student['student_id']}",
@@ -503,7 +449,7 @@ def render_schedule(student):
         submitted = st.form_submit_button("Thêm hoạt động")
 
     if submitted:
-        if category != "Học" and not title.strip():
+        if not title.strip():
             st.error("Vui lòng nhập tên môn học hoặc hoạt động.")
             return
         if end <= start:
