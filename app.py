@@ -1556,6 +1556,7 @@ def apply_custom_styles():
             font-weight: 800;
             letter-spacing: -0.035em;
             line-height: 1.15;
+            text-align: center;
         }
         h2, h3 {
             color: #725361;
@@ -1569,8 +1570,12 @@ def apply_custom_styles():
             box-shadow: 5px 0 22px rgba(111, 69, 84, 0.035);
         }
         [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
-            color: #76515f !important;
-            font-size: 0.94rem;
+            color: #563440 !important;
+            font-size: 0.96rem;
+            font-weight: 800;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] p {
+            color: #563440 !important;
             font-weight: 750;
         }
         [data-testid="stSidebar"] [data-testid="stWidgetLabel"],
