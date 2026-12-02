@@ -594,107 +594,51 @@ def assess_student(student, activities, period_days=7):
 
 def render_auth_page():
     st.title("Quản lý thời gian học tập")
-    login_tab, registration_tab = st.tabs(["Đăng nhập", "Đăng ký sinh viên"])
+    student_tab, advisor_tab = st.tabs(["Sinh viên", "Cố vấn học tập"])
 
-    with login_tab:
-        st.caption("Sinh viên đăng nhập bằng MSSV; cố vấn dùng tên đăng nhập được cấp.")
-        with st.form("login_form"):
-            username = st.text_input("Tên đăng nhập")
-            password = st.text_input("Mật khẩu", type="password")
-            login_submitted = st.form_submit_button("Đăng nhập")
+    with student_tab:
+        with st.form("student_login_form"):
+            student_username = st.text_input("Mã số sinh viên (MSSV)")
+            student_password = st.text_input(
+                "Mật khẩu", type="password", key="student_login_password"
+            )
+            student_login_submitted = st.form_submit_button("Đăng nhập")
 
-        if login_submitted:
-            account = load_account(username.strip())
-            if account is None or not verify_password(
-                password, account["password_hash"]
+        if student_login_submitted:
+            account = load_account(student_username.strip())
+            if (
+                account is None
+                or account["role"] != "student"
+                or not verify_password(
+                    student_password, account["password_hash"]
+                )
+            ):
+                st.error("Mã số sinh viên hoặc mật khẩu không đúng.")
+            else:
+                st.session_state["authenticated_username"] = account["username"]
+                st.rerun()
+
+    with advisor_tab:
+        with st.form("advisor_login_form"):
+            advisor_username = st.text_input("Tên đăng nhập")
+            advisor_password = st.text_input(
+                "Mật khẩu", type="password", key="advisor_login_password"
+            )
+            advisor_login_submitted = st.form_submit_button("Đăng nhập")
+
+        if advisor_login_submitted:
+            account = load_account(advisor_username.strip())
+            if (
+                account is None
+                or account["role"] != "advisor"
+                or not verify_password(
+                    advisor_password, account["password_hash"]
+                )
             ):
                 st.error("Tên đăng nhập hoặc mật khẩu không đúng.")
             else:
                 st.session_state["authenticated_username"] = account["username"]
                 st.rerun()
-
-    with registration_tab:
-        st.caption(
-            "Tài khoản đăng ký công khai chỉ có quyền sinh viên. "
-            "Tài khoản cố vấn được cấp riêng."
-        )
-        profile_mode = st.radio(
-            "Hồ sơ sinh viên",
-            ["Liên kết hồ sơ hiện có", "Tạo hồ sơ mới"],
-            horizontal=True,
-            key="student_registration_mode",
-        )
-        with st.form("student_account_registration"):
-            full_name = st.text_input("Họ và tên")
-            student_id = st.text_input("Mã số sinh viên (MSSV)")
-            profile = None
-            if profile_mode == "Tạo hồ sơ mới":
-                major_code = st.text_input("Mã ngành")
-                credits = st.number_input(
-                    "Tín chỉ đăng ký trong kỳ",
-                    min_value=0,
-                    max_value=60,
-                    step=1,
-                )
-                failed_credits_term = st.number_input(
-                    "Tín chỉ không đạt trong kỳ",
-                    min_value=0,
-                    max_value=60,
-                    step=1,
-                )
-                failed_credits_total = st.number_input(
-                    "Tổng tín chỉ không đạt từ đầu khóa",
-                    min_value=0,
-                    max_value=300,
-                    step=1,
-                )
-                current_gpa = st.number_input(
-                    "GPA hiện tại (thang 4)",
-                    min_value=0.0,
-                    max_value=4.0,
-                    step=0.01,
-                )
-                target_gpa = st.number_input(
-                    "GPA mục tiêu (thang 4)",
-                    min_value=0.0,
-                    max_value=4.0,
-                    step=0.01,
-                )
-                learning_goal = st.text_area("Mục tiêu học tập")
-                profile = {
-                    "major_code": major_code,
-                    "credits": credits,
-                    "failed_credits_term": failed_credits_term,
-                    "failed_credits_total": failed_credits_total,
-                    "current_gpa": current_gpa,
-                    "target_gpa": target_gpa,
-                    "learning_goal": learning_goal,
-                }
-            password = st.text_input("Mật khẩu (ít nhất 8 ký tự)", type="password")
-            password_confirmation = st.text_input(
-                "Nhập lại mật khẩu", type="password"
-            )
-            registration_submitted = st.form_submit_button("Đăng ký")
-
-        if registration_submitted:
-            if not full_name.strip() or not student_id.strip():
-                st.error("Vui lòng nhập họ tên và MSSV.")
-            elif password != password_confirmation:
-                st.error("Hai mật khẩu không khớp.")
-            else:
-                error = register_student_account(
-                    student_id,
-                    full_name,
-                    password,
-                    profile,
-                )
-                if error:
-                    st.error(error)
-                else:
-                    st.session_state["authenticated_username"] = (
-                        student_id.strip()
-                    )
-                    st.rerun()
 
 
 def render_schedule(student):
