@@ -1569,12 +1569,20 @@ def apply_custom_styles():
             box-shadow: 5px 0 22px rgba(111, 69, 84, 0.035);
         }
         [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
-            color: var(--rose-dark) !important;
-            font-weight: 700;
+            color: #76515f !important;
+            font-size: 0.94rem;
+            font-weight: 750;
+        }
+        [data-testid="stSidebar"] [data-testid="stWidgetLabel"],
+        [data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {
+            color: #594650 !important;
+            font-weight: 750;
         }
         [data-testid="stSidebar"] [data-testid="stRadio"] label {
             border-radius: 999px;
             padding: 0.55rem 0.8rem;
+            color: #594650 !important;
+            font-weight: 700;
             transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
         }
         [data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
@@ -1585,8 +1593,9 @@ def apply_custom_styles():
             box-shadow: 0 4px 12px rgba(216, 125, 151, 0.17);
         }
         [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) * {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
+            color: #633344 !important;
+            -webkit-text-fill-color: #633344 !important;
+            font-weight: 750;
         }
         [data-testid="stMetric"] {
             background: linear-gradient(145deg, #ffffff, #fff6f8);
