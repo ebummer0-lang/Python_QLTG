@@ -1744,7 +1744,6 @@ def main():
         page = st.radio(
             "Điều hướng",
             ["Sinh viên", "Cố vấn học tập"],
-            captions=["Lịch học và thống kê", "Theo dõi sinh viên"],
         )
 
     if page == "Sinh viên":
