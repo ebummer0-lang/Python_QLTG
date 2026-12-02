@@ -67,7 +67,6 @@ def initialize_database():
                 current_gpa REAL NOT NULL DEFAULT 0,
                 target_gpa REAL NOT NULL DEFAULT 0,
                 learning_goal TEXT NOT NULL DEFAULT '',
-                accumulated_credits INTEGER NOT NULL DEFAULT 0,
                 failed_credits_term INTEGER NOT NULL DEFAULT 0,
                 failed_credits_total INTEGER NOT NULL DEFAULT 0
             );
@@ -108,7 +107,6 @@ def initialize_database():
             row["name"] for row in connection.execute("PRAGMA table_info(students)")
         }
         credit_columns = {
-            "accumulated_credits": "INTEGER NOT NULL DEFAULT 0",
             "failed_credits_term": "INTEGER NOT NULL DEFAULT 0",
             "failed_credits_total": "INTEGER NOT NULL DEFAULT 0",
         }
@@ -438,9 +436,6 @@ def render_student_registration():
         credits = st.number_input(
             "Tín chỉ đăng ký trong kỳ", min_value=0, max_value=60, step=1
         )
-        accumulated_credits = st.number_input(
-            "Tín chỉ đã tích lũy", min_value=0, max_value=300, step=1
-        )
         failed_credits_term = st.number_input(
             "Tín chỉ không đạt trong kỳ", min_value=0, max_value=60, step=1
         )
@@ -474,9 +469,9 @@ def render_student_registration():
                 """
                 INSERT INTO students
                     (student_id, full_name, major_code, credits, current_gpa,
-                     target_gpa, learning_goal, accumulated_credits,
-                     failed_credits_term, failed_credits_total)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     target_gpa, learning_goal, failed_credits_term,
+                     failed_credits_total)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     student_id.strip(),
@@ -486,7 +481,6 @@ def render_student_registration():
                     current_gpa,
                     target_gpa,
                     learning_goal.strip(),
-                    accumulated_credits,
                     failed_credits_term,
                     failed_credits_total,
                 ),
@@ -1185,150 +1179,10 @@ def render_student_page(students):
                 st.write(f"- {warning}")
 
 
-def create_demo_students():
-    demo_students = (
-        {
-            "student_id": "DEMO-RED-001",
-            "full_name": "Nguyễn Minh Anh (Demo Đỏ)",
-            "major_code": "DEMO01",
-            "credits": 18,
-            "current_gpa": 2.8,
-            "target_gpa": 3.2,
-            "learning_goal": "Cân bằng lịch học và công việc.",
-            "accumulated_credits": 45,
-            "failed_credits_term": 8,
-            "failed_credits_total": 8,
-            "activities": (
-                (0, "09:00", "11:00", "Học", "Tự học Toán"),
-                (1, "18:00", "22:00", "Làm thêm", "Ca làm thêm"),
-                (2, "09:00", "11:00", "Học", "Tự học Lập trình"),
-                (3, "18:00", "22:00", "Làm thêm", "Ca làm thêm"),
-                (4, "09:00", "11:00", "Học", "Ôn tập"),
-                (5, "09:00", "17:00", "Làm thêm", "Ca làm thêm cuối tuần"),
-            ),
-        },
-        {
-            "student_id": "DEMO-YELLOW-001",
-            "full_name": "Trần Gia Bảo (Demo Vàng)",
-            "major_code": "DEMO02",
-            "credits": 15,
-            "current_gpa": 2.3,
-            "target_gpa": 3.0,
-            "learning_goal": "Tăng thời lượng tự học hàng tuần.",
-            "accumulated_credits": 30,
-            "failed_credits_term": 0,
-            "failed_credits_total": 4,
-            "activities": (
-                (0, "09:00", "12:00", "Học", "Tự học"),
-                (2, "09:00", "12:00", "Học", "Ôn tập môn chuyên ngành"),
-                (4, "09:00", "11:00", "Học", "Làm bài tập"),
-            ),
-        },
-        {
-            "student_id": "DEMO-GREEN-001",
-            "full_name": "Lê Thu Hà (Demo Xanh)",
-            "major_code": "DEMO03",
-            "credits": 15,
-            "current_gpa": 3.4,
-            "target_gpa": 3.5,
-            "learning_goal": "Duy trì tiến độ học tập ổn định.",
-            "accumulated_credits": 75,
-            "failed_credits_term": 0,
-            "failed_credits_total": 0,
-            "activities": (
-                (0, "09:00", "13:00", "Học", "Học phần chuyên ngành"),
-                (1, "09:00", "13:00", "Học", "Tự học"),
-                (2, "09:00", "13:00", "Học", "Học phần đại cương"),
-                (3, "09:00", "13:00", "Học", "Làm bài tập"),
-                (4, "09:00", "13:00", "Học", "Ôn tập"),
-                (5, "10:00", "15:00", "Làm thêm", "Công việc cuối tuần"),
-            ),
-        },
-    )
-    created_count = 0
-    with get_connection() as connection:
-        week_one_start = start_of_week(date.today()).isoformat()
-        for student in demo_students:
-            result = connection.execute(
-                """
-                INSERT OR IGNORE INTO students
-                    (student_id, full_name, major_code, credits, current_gpa,
-                     target_gpa, learning_goal, accumulated_credits,
-                     failed_credits_term, failed_credits_total)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    student["student_id"],
-                    student["full_name"],
-                    student["major_code"],
-                    student["credits"],
-                    student["current_gpa"],
-                    student["target_gpa"],
-                    student["learning_goal"],
-                    student["accumulated_credits"],
-                    student["failed_credits_term"],
-                    student["failed_credits_total"],
-                ),
-            )
-            created_count += result.rowcount
-            connection.execute(
-                """
-                INSERT OR IGNORE INTO semester_settings
-                    (student_id, week_one_start_date)
-                VALUES (?, ?)
-                """,
-                (student["student_id"], week_one_start),
-            )
-            for weekday, start_time, end_time, category, title in student["activities"]:
-                exists = connection.execute(
-                    """
-                    SELECT 1 FROM recurring_activities
-                    WHERE student_id = ? AND weekday = ? AND start_time = ?
-                        AND end_time = ? AND category = ? AND title = ?
-                    """,
-                    (
-                        student["student_id"],
-                        weekday,
-                        start_time,
-                        end_time,
-                        category,
-                        title,
-                    ),
-                ).fetchone()
-                if exists is None:
-                    connection.execute(
-                        """
-                        INSERT INTO recurring_activities
-                            (student_id, weekday, start_time, end_time, category, title)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            student["student_id"],
-                            weekday,
-                            start_time,
-                            end_time,
-                            category,
-                            title,
-                        ),
-                    )
-    return created_count
-
-
-def render_demo_data_button():
-    if st.button("Tạo dữ liệu sinh viên mẫu (Demo)", type="secondary"):
-        created_count = create_demo_students()
-        if created_count:
-            st.success(f"Đã tạo {created_count} hồ sơ demo và bổ sung lịch mẫu.")
-        else:
-            st.info("Dữ liệu demo đã có; không tạo thêm hồ sơ trùng lặp.")
-        st.rerun()
-
-
 def render_advisor_page(students):
     st.subheader("Theo dõi sinh viên")
     if not students:
         st.info("Chưa có hồ sơ sinh viên.")
-        render_demo_data_button()
         return
 
     assessed_students = []
@@ -1390,7 +1244,6 @@ def render_advisor_page(students):
         "Mã ngành",
         "GPA",
         "Tín chỉ ĐK",
-        "TC tích lũy",
         "TC nợ (Kỳ/Tổng)",
         "Cảnh báo học tập",
         "Học (giờ/tuần)",
@@ -1406,7 +1259,6 @@ def render_advisor_page(students):
             "Mã ngành": item["student"]["major_code"],
             "GPA": round(item["student"]["current_gpa"], 2),
             "Tín chỉ ĐK": item["student"]["credits"],
-            "TC tích lũy": item["student"]["accumulated_credits"],
             "TC nợ (Kỳ/Tổng)": (
                 f"{item['student']['failed_credits_term']} / "
                 f"{item['student']['failed_credits_total']}"
@@ -1441,6 +1293,15 @@ def render_advisor_page(students):
             styled_table = styled_table.map(style_function, subset=[column])
         else:
             styled_table = styled_table.applymap(style_function, subset=[column])
+    styled_table = styled_table.format(
+        {
+            "GPA": "{:.2f}",
+            "Học (giờ/tuần)": "{:.1f}",
+            "Ngoài giờ (giờ/tuần)": "{:.1f}",
+            "Làm thêm (giờ/tuần)": "{:.1f}",
+            "Tổng lịch (giờ/tuần)": "{:.1f}",
+        }
+    )
 
     st.caption(
         "Tổng hợp lịch tuần từ thứ Hai đến Chủ nhật. "
@@ -1546,9 +1407,6 @@ def render_advisor_page(students):
                 st.write(item["message"])
     else:
         st.info("Chưa có tin nhắn nào được gửi cho sinh viên này.")
-
-    render_demo_data_button()
-
 
 def apply_custom_styles():
     st.markdown(

@@ -126,7 +126,8 @@ class StudentAssessmentTests(unittest.TestCase):
                     credits INTEGER NOT NULL DEFAULT 0,
                     current_gpa REAL NOT NULL DEFAULT 0,
                     target_gpa REAL NOT NULL DEFAULT 0,
-                    learning_goal TEXT NOT NULL DEFAULT ''
+                    learning_goal TEXT NOT NULL DEFAULT '',
+                    accumulated_credits INTEGER NOT NULL DEFAULT 0
                 )
                 """
             )
@@ -134,8 +135,8 @@ class StudentAssessmentTests(unittest.TestCase):
                 """
                 INSERT INTO students
                     (student_id, full_name, major_code, credits, current_gpa,
-                     target_gpa, learning_goal)
-                VALUES ('OLD-001', 'Sinh viên cũ', 'OLD', 12, 3.0, 3.5, 'Mục tiêu')
+                     target_gpa, learning_goal, accumulated_credits)
+                VALUES ('OLD-001', 'Sinh viên cũ', 'OLD', 12, 3.0, 3.5, 'Mục tiêu', 42)
                 """
             )
             connection.commit()
@@ -151,33 +152,17 @@ class StudentAssessmentTests(unittest.TestCase):
                 ).fetchone()
 
         self.assertEqual(student["full_name"], "Sinh viên cũ")
-        self.assertEqual(student["accumulated_credits"], 0)
+        self.assertEqual(student["accumulated_credits"], 42)
         self.assertEqual(student["failed_credits_term"], 0)
         self.assertEqual(student["failed_credits_total"], 0)
 
-    def test_demo_records_and_weekly_schedules_are_idempotent(self):
-        self.assertEqual(app.create_demo_students(), 3)
-        self.assertEqual(app.create_demo_students(), 0)
-
+    def test_new_database_does_not_create_accumulated_credits_column(self):
         with app.get_connection() as connection:
-            student_count = connection.execute(
-                "SELECT COUNT(*) FROM students"
-            ).fetchone()[0]
-            activity_count = connection.execute(
-                "SELECT COUNT(*) FROM recurring_activities"
-            ).fetchone()[0]
+            columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(students)")
+            }
 
-        self.assertEqual(student_count, 3)
-        self.assertEqual(activity_count, 15)
-        statuses = {
-            student["student_id"]: app.assess_student(
-                student, app.load_activities(student["student_id"])
-            )[0]
-            for student in app.load_students()
-        }
-        self.assertEqual(statuses["DEMO-RED-001"], "Đỏ")
-        self.assertEqual(statuses["DEMO-YELLOW-001"], "Vàng")
-        self.assertEqual(statuses["DEMO-GREEN-001"], "Xanh")
+        self.assertNotIn("accumulated_credits", columns)
 
 
 if __name__ == "__main__":
