@@ -820,7 +820,7 @@ def render_schedule_list(student, activities=None, start_date=None):
         st.info("Chưa có hoạt động nào trong tuần.")
         return activities
 
-    delete_options = {}
+    activity_options = {}
     for item in activities:
         prefix = (
             "Học kỳ · "
@@ -831,17 +831,120 @@ def render_schedule_list(student, activities=None, start_date=None):
             f"{prefix}{WEEKDAY_LABELS[item['weekday']]} · "
             f"{item['start_time']} · {item['title']} · #{item['id']}"
         )
-        delete_options[label] = (item["schedule_kind"], item["id"])
+        activity_options[label] = item
     with st.expander("Quản lý hoạt động"):
         selected = st.selectbox(
-            "Chọn lịch hoặc hoạt động cần xóa",
-            list(delete_options),
-            key=f"delete_{student['student_id']}",
+            "Chọn hoạt động cần sửa hoặc xóa",
+            list(activity_options),
+            key=f"manage_activity_{student['student_id']}",
         )
+        activity = activity_options[selected]
+        schedule_kind = activity["schedule_kind"]
+        activity_id = activity["id"]
+        edit_key = f"{student['student_id']}_{schedule_kind}_{activity_id}"
+
+        with st.form(f"edit_activity_{edit_key}"):
+            title = st.text_input("Tên môn học / hoạt động", value=activity["title"])
+            if schedule_kind == "recurring":
+                recurring_category = LEGACY_ACTIVITY_TYPES.get(
+                    activity["category"], activity["category"]
+                )
+                st.caption(f"Loại hoạt động: {recurring_category}")
+                weekday = WEEKDAY_LABELS.index(
+                    st.selectbox(
+                        "Ngày học",
+                        WEEKDAY_LABELS,
+                        index=activity["weekday"],
+                        key=f"edit_weekday_{edit_key}",
+                    )
+                )
+                activity_date = None
+                category = RECURRING_ACTIVITY_TYPE
+            else:
+                category_options = [
+                    item
+                    for item in ACTIVITY_TYPES
+                    if item != RECURRING_ACTIVITY_TYPE
+                ]
+                current_category = LEGACY_ACTIVITY_TYPES.get(
+                    activity["category"], activity["category"]
+                )
+                category = st.selectbox(
+                    "Loại hoạt động",
+                    category_options,
+                    index=category_options.index(current_category),
+                    key=f"edit_category_{edit_key}",
+                )
+                activity_date = st.date_input(
+                    "Ngày hoạt động",
+                    value=date.fromisoformat(activity["activity_date"]),
+                    key=f"edit_date_{edit_key}",
+                )
+                weekday = None
+            time_columns = st.columns(2)
+            start = time_columns[0].time_input(
+                "Bắt đầu",
+                value=datetime.strptime(activity["start_time"], "%H:%M").time(),
+                step=timedelta(minutes=30),
+                key=f"edit_start_{edit_key}",
+            )
+            end = time_columns[1].time_input(
+                "Kết thúc",
+                value=datetime.strptime(activity["end_time"], "%H:%M").time(),
+                step=timedelta(minutes=30),
+                key=f"edit_end_{edit_key}",
+            )
+            save_edit = st.form_submit_button("Lưu chỉnh sửa")
+
+        if save_edit:
+            if not title.strip():
+                st.error("Vui lòng nhập tên môn học hoặc hoạt động.")
+            elif end <= start:
+                st.error("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.")
+            else:
+                start_value = start.strftime("%H:%M")
+                end_value = end.strftime("%H:%M")
+                with get_connection() as connection:
+                    if schedule_kind == "recurring":
+                        connection.execute(
+                            """
+                            UPDATE recurring_activities
+                            SET weekday = ?, start_time = ?, end_time = ?, title = ?
+                            WHERE id = ? AND student_id = ?
+                            """,
+                            (
+                                weekday,
+                                start_value,
+                                end_value,
+                                title.strip(),
+                                activity_id,
+                                student["student_id"],
+                            ),
+                        )
+                    else:
+                        connection.execute(
+                            """
+                            UPDATE activities
+                            SET activity_date = ?, start_time = ?, end_time = ?,
+                                category = ?, title = ?
+                            WHERE id = ? AND student_id = ?
+                            """,
+                            (
+                                activity_date.isoformat(),
+                                start_value,
+                                end_value,
+                                category,
+                                title.strip(),
+                                activity_id,
+                                student["student_id"],
+                            ),
+                        )
+                st.success("Đã cập nhật hoạt động.")
+                st.rerun()
+
         if st.button(
             "Xóa mục đã chọn", key=f"delete_button_{student['student_id']}"
         ):
-            schedule_kind, activity_id = delete_options[selected]
             table = (
                 "recurring_activities"
                 if schedule_kind == "recurring"
