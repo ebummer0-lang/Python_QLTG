@@ -7,8 +7,8 @@ Tích hợp kĩ năng lập trình đã học vào sản phẩm thực tế.
 
 Chức năng
 Sinh viên đăng ký tài khoản (bao gồm tên, mssv, sinh viên năm mấy, số tín chỉ đã tích lũy, số tín chỉ không đạt)
-Nhập thời gian biểu (giờ học và hoạt động ngoài giờ học, GPA của kỳ học trước); tham khảo danh mục học phần tại http://sis.hust.edu.vn/ModuleProgram/CourseLists.aspx.
-Mã và tên môn được thêm vào danh mục trong ứng dụng một lần rồi chọn khi lập lịch; trang SIS cần đăng nhập và ứng dụng không tự động tải dữ liệu từ đó.
+Nhập thời gian biểu (giờ học và hoạt động ngoài giờ học, GPA của kỳ học trước); có thể tham khảo danh mục học phần tại http://sis.hust.edu.vn/ModuleProgram/CourseLists.aspx.
+Sinh viên nhập tên môn học hoặc hoạt động trực tiếp khi lập lịch; không cần khai báo mã môn hay tạo danh mục môn học trong ứng dụng.
 Người học nhập số tín chỉ, ngày học và giờ làm thêm để so sánh với kết quả học tập kỳ trước.
 Trang web dựa trên số tín chỉ đã tích lũy, số tín chỉ nợ để gửi thông báo học tập cho sinh viên bị cảnh báo mức 1(không đạt 8 tín chỉ/kỳ học), mức 2(không đạt 16 tín chỉ/kỳ học), mức 3(không đạt tổng 24 tín chỉ tính từ khi bắt đầu thời gian học tập tại trường).
 Cố vấn học tập dựa trên phân tích của trang web để gửi gợi ý về việc sắp xếp thời gian cho sinh viên.
@@ -32,8 +32,8 @@ python -m streamlit run app.py
   học trong tuần và giờ bắt đầu/kết thúc; lịch được lặp từ tuần 1 đến tuần 19
   tính theo ngày bắt đầu tuần 1 đã thiết lập (mặc định 07/09/2026). Các hoạt
   động khác vẫn nhập theo ngày. Lịch tuần hiển thị ngày cụ thể, ngày hiện tại
-  và số tuần học; có thể đọc tin nhắn từ cố vấn, xem thống kê và xóa hoạt động
-  hoặc lịch học cố định.
+  và số tuần học; có thể đọc tin nhắn từ cố vấn, xem thống kê, chỉnh sửa hoặc xóa
+  hoạt động và lịch học cố định.
 - **Cố vấn học tập:** xem bảng tổng hợp lịch tuần của sinh viên, trạng thái màu
   và các gợi ý trao đổi dựa trên GPA, tín chỉ và thời gian đã nhập; soạn, gửi và
   xem lại tin nhắn gợi ý trao đổi với từng sinh viên.
