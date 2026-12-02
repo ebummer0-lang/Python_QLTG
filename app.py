@@ -1,8 +1,10 @@
 import html
 import sqlite3
+from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 
@@ -42,10 +44,15 @@ def semester_week_number(reference_date, week_one_start):
     return week_number if 1 <= week_number <= 19 else None
 
 
+@contextmanager
 def get_connection():
     connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
-    return connection
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
 
 
 def initialize_database():
@@ -59,7 +66,10 @@ def initialize_database():
                 credits INTEGER NOT NULL DEFAULT 0,
                 current_gpa REAL NOT NULL DEFAULT 0,
                 target_gpa REAL NOT NULL DEFAULT 0,
-                learning_goal TEXT NOT NULL DEFAULT ''
+                learning_goal TEXT NOT NULL DEFAULT '',
+                accumulated_credits INTEGER NOT NULL DEFAULT 0,
+                failed_credits_term INTEGER NOT NULL DEFAULT 0,
+                failed_credits_total INTEGER NOT NULL DEFAULT 0
             );
             CREATE TABLE IF NOT EXISTS activities (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -98,6 +108,20 @@ def initialize_database():
             );
             """
         )
+        student_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(students)")
+        }
+        credit_columns = {
+            "accumulated_credits": "INTEGER NOT NULL DEFAULT 0",
+            "failed_credits_term": "INTEGER NOT NULL DEFAULT 0",
+            "failed_credits_total": "INTEGER NOT NULL DEFAULT 0",
+        }
+        for column, definition in credit_columns.items():
+            if column not in student_columns:
+                connection.execute(
+                    f"ALTER TABLE students ADD COLUMN {column} {definition}"
+                )
+
         migration_id = "week_one_start_2026_09_07"
         migration = connection.execute(
             "SELECT 1 FROM app_migrations WHERE migration_id = ?",
@@ -318,7 +342,20 @@ def hours_between(start_time, end_time):
     return (end - start).total_seconds() / 3600
 
 
-def assess_student(student, activities, period_days=7):
+def get_academic_warning_level(student):
+    if student["failed_credits_total"] >= 24:
+        return "Mức 3"
+    if student["failed_credits_term"] >= 16:
+        return "Mức 2"
+    if student["failed_credits_term"] >= 8:
+        return "Mức 1"
+    return "Không"
+
+
+def weekly_activity_hours(activities, period_days=7):
+    if period_days <= 0:
+        raise ValueError("period_days must be greater than zero")
+
     study_hours = sum(
         hours_between(item["start_time"], item["end_time"])
         for item in activities
@@ -328,6 +365,11 @@ def assess_student(student, activities, period_days=7):
             "Tự học",
             RECURRING_ACTIVITY_TYPE,
         )
+    )
+    outside_hours = sum(
+        hours_between(item["start_time"], item["end_time"])
+        for item in activities
+        if item["category"] == "Hoạt động ngoài giờ"
     )
     work_hours = sum(
         hours_between(item["start_time"], item["end_time"])
@@ -339,28 +381,53 @@ def assess_student(student, activities, period_days=7):
         for item in activities
     )
     weekly_factor = 7 / period_days
-    weekly_study_hours = study_hours * weekly_factor
-    weekly_work_hours = work_hours * weekly_factor
-    weekly_total_hours = total_hours * weekly_factor
+    return {
+        "study": study_hours * weekly_factor,
+        "outside": outside_hours * weekly_factor,
+        "work": work_hours * weekly_factor,
+        "total": total_hours * weekly_factor,
+    }
 
-    warnings = []
-    if student["current_gpa"] < 2.0 and weekly_work_hours >= 10:
+
+def assess_student(student, activities, period_days=7):
+    hours = weekly_activity_hours(activities, period_days)
+    warning_level = get_academic_warning_level(student)
+    study_is_insufficient = hours["study"] < student["credits"]
+    outside_and_work_hours = hours["outside"] + hours["work"]
+    outside_and_work_are_high = outside_and_work_hours > 15
+    gpa = student["current_gpa"]
+
+    if (
+        warning_level != "Không"
+        or gpa < 2.0
+        or (outside_and_work_are_high and study_is_insufficient)
+    ):
         status = "Đỏ"
-        warnings.append(
-            "Kết quả học tập thấp trong khi giờ làm thêm cao; nên ưu tiên giảm ca làm."
-        )
-    elif student["current_gpa"] < 2.0:
-        status = "Đỏ"
-        warnings.append("Điểm trung bình thấp; nên trao đổi với cố vấn và tăng giờ tự học.")
-    elif weekly_work_hours > 20 or weekly_total_hours > 50:
+    elif gpa < 2.5 or study_is_insufficient or outside_and_work_are_high:
         status = "Vàng"
-        warnings.append("Lịch khá dày; hãy dành khoảng nghỉ và kiểm tra lại ưu tiên.")
     else:
         status = "Xanh"
 
-    if weekly_study_hours < max(5, student["credits"] * 1.5):
+    warnings = []
+    if warning_level != "Không":
         warnings.append(
-            "Thời gian học trung bình mỗi tuần có thể chưa tương xứng với số tín chỉ."
+            f"Cảnh báo học tập {warning_level}: "
+            f"nợ {student['failed_credits_term']} tín chỉ trong kỳ, "
+            f"{student['failed_credits_total']} tín chỉ từ đầu khóa."
+        )
+    if gpa < 2.0:
+        warnings.append("Điểm trung bình dưới 2.0; nên trao đổi với cố vấn và tăng giờ tự học.")
+    elif gpa < 2.5:
+        warnings.append("GPA dưới 2.5; hãy theo dõi kết quả và trao đổi kế hoạch học tập.")
+    if outside_and_work_are_high:
+        warnings.append(
+            f"Tổng giờ làm thêm và hoạt động ngoài giờ là "
+            f"{outside_and_work_hours:.1f} giờ/tuần; hãy cân nhắc giảm tải."
+        )
+    if study_is_insufficient:
+        warnings.append(
+            "Thời gian học dưới 1 giờ/tuần cho mỗi tín chỉ đăng ký; "
+            "hãy sắp xếp thêm giờ học."
         )
     if student["target_gpa"] > student["current_gpa"]:
         warnings.append(
@@ -370,7 +437,7 @@ def assess_student(student, activities, period_days=7):
     if not warnings:
         warnings.append("Lịch hiện tại tương đối cân bằng; tiếp tục theo dõi tiến độ.")
 
-    return status, study_hours, work_hours, total_hours, warnings
+    return status, hours["study"], hours["work"], hours["total"], warnings
 
 
 def render_student_registration():
@@ -379,7 +446,21 @@ def render_student_registration():
         full_name = st.text_input("Họ và tên")
         student_id = st.text_input("Mã số sinh viên (MSSV)")
         major_code = st.text_input("Mã ngành")
-        credits = st.number_input("Số tín chỉ hiện tại", min_value=0, max_value=60, step=1)
+        credits = st.number_input(
+            "Tín chỉ đăng ký trong kỳ", min_value=0, max_value=60, step=1
+        )
+        accumulated_credits = st.number_input(
+            "Tín chỉ đã tích lũy", min_value=0, max_value=300, step=1
+        )
+        failed_credits_term = st.number_input(
+            "Tín chỉ không đạt trong kỳ", min_value=0, max_value=60, step=1
+        )
+        failed_credits_total = st.number_input(
+            "Tổng tín chỉ không đạt từ đầu khóa",
+            min_value=0,
+            max_value=300,
+            step=1,
+        )
         current_gpa = st.number_input(
             "GPA hiện tại (thang 4)", min_value=0.0, max_value=4.0, step=0.01
         )
@@ -404,8 +485,9 @@ def render_student_registration():
                 """
                 INSERT INTO students
                     (student_id, full_name, major_code, credits, current_gpa,
-                     target_gpa, learning_goal)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                     target_gpa, learning_goal, accumulated_credits,
+                     failed_credits_term, failed_credits_total)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     student_id.strip(),
@@ -415,6 +497,9 @@ def render_student_registration():
                     current_gpa,
                     target_gpa,
                     learning_goal.strip(),
+                    accumulated_credits,
+                    failed_credits_term,
+                    failed_credits_total,
                 ),
             )
         st.success("Đã tạo hồ sơ sinh viên.")
@@ -1051,44 +1136,277 @@ def render_student_page(students):
                 st.write(f"- {warning}")
 
 
+def create_demo_students():
+    demo_students = (
+        {
+            "student_id": "DEMO-RED-001",
+            "full_name": "Nguyễn Minh Anh (Demo Đỏ)",
+            "major_code": "DEMO01",
+            "credits": 18,
+            "current_gpa": 2.8,
+            "target_gpa": 3.2,
+            "learning_goal": "Cân bằng lịch học và công việc.",
+            "accumulated_credits": 45,
+            "failed_credits_term": 8,
+            "failed_credits_total": 8,
+            "activities": (
+                (0, "09:00", "11:00", "Học", "Tự học Toán"),
+                (1, "18:00", "22:00", "Làm thêm", "Ca làm thêm"),
+                (2, "09:00", "11:00", "Học", "Tự học Lập trình"),
+                (3, "18:00", "22:00", "Làm thêm", "Ca làm thêm"),
+                (4, "09:00", "11:00", "Học", "Ôn tập"),
+                (5, "09:00", "17:00", "Làm thêm", "Ca làm thêm cuối tuần"),
+            ),
+        },
+        {
+            "student_id": "DEMO-YELLOW-001",
+            "full_name": "Trần Gia Bảo (Demo Vàng)",
+            "major_code": "DEMO02",
+            "credits": 15,
+            "current_gpa": 2.3,
+            "target_gpa": 3.0,
+            "learning_goal": "Tăng thời lượng tự học hàng tuần.",
+            "accumulated_credits": 30,
+            "failed_credits_term": 0,
+            "failed_credits_total": 4,
+            "activities": (
+                (0, "09:00", "12:00", "Học", "Tự học"),
+                (2, "09:00", "12:00", "Học", "Ôn tập môn chuyên ngành"),
+                (4, "09:00", "11:00", "Học", "Làm bài tập"),
+            ),
+        },
+        {
+            "student_id": "DEMO-GREEN-001",
+            "full_name": "Lê Thu Hà (Demo Xanh)",
+            "major_code": "DEMO03",
+            "credits": 15,
+            "current_gpa": 3.4,
+            "target_gpa": 3.5,
+            "learning_goal": "Duy trì tiến độ học tập ổn định.",
+            "accumulated_credits": 75,
+            "failed_credits_term": 0,
+            "failed_credits_total": 0,
+            "activities": (
+                (0, "09:00", "13:00", "Học", "Học phần chuyên ngành"),
+                (1, "09:00", "13:00", "Học", "Tự học"),
+                (2, "09:00", "13:00", "Học", "Học phần đại cương"),
+                (3, "09:00", "13:00", "Học", "Làm bài tập"),
+                (4, "09:00", "13:00", "Học", "Ôn tập"),
+                (5, "10:00", "15:00", "Làm thêm", "Công việc cuối tuần"),
+            ),
+        },
+    )
+    created_count = 0
+    with get_connection() as connection:
+        week_one_start = start_of_week(date.today()).isoformat()
+        for student in demo_students:
+            result = connection.execute(
+                """
+                INSERT OR IGNORE INTO students
+                    (student_id, full_name, major_code, credits, current_gpa,
+                     target_gpa, learning_goal, accumulated_credits,
+                     failed_credits_term, failed_credits_total)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    student["student_id"],
+                    student["full_name"],
+                    student["major_code"],
+                    student["credits"],
+                    student["current_gpa"],
+                    student["target_gpa"],
+                    student["learning_goal"],
+                    student["accumulated_credits"],
+                    student["failed_credits_term"],
+                    student["failed_credits_total"],
+                ),
+            )
+            created_count += result.rowcount
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO semester_settings
+                    (student_id, week_one_start_date)
+                VALUES (?, ?)
+                """,
+                (student["student_id"], week_one_start),
+            )
+            for weekday, start_time, end_time, category, title in student["activities"]:
+                exists = connection.execute(
+                    """
+                    SELECT 1 FROM recurring_activities
+                    WHERE student_id = ? AND weekday = ? AND start_time = ?
+                        AND end_time = ? AND category = ? AND title = ?
+                    """,
+                    (
+                        student["student_id"],
+                        weekday,
+                        start_time,
+                        end_time,
+                        category,
+                        title,
+                    ),
+                ).fetchone()
+                if exists is None:
+                    connection.execute(
+                        """
+                        INSERT INTO recurring_activities
+                            (student_id, weekday, start_time, end_time, category, title)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            student["student_id"],
+                            weekday,
+                            start_time,
+                            end_time,
+                            category,
+                            title,
+                        ),
+                    )
+    return created_count
+
+
+def render_demo_data_button():
+    if st.button("Tạo dữ liệu sinh viên mẫu (Demo)", type="secondary"):
+        created_count = create_demo_students()
+        if created_count:
+            st.success(f"Đã tạo {created_count} hồ sơ demo và bổ sung lịch mẫu.")
+        else:
+            st.info("Dữ liệu demo đã có; không tạo thêm hồ sơ trùng lặp.")
+        st.rerun()
+
+
 def render_advisor_page(students):
     st.subheader("Theo dõi sinh viên")
     if not students:
         st.info("Chưa có hồ sơ sinh viên.")
+        render_demo_data_button()
         return
 
-    rows = []
+    assessed_students = []
     for student in students:
         activities = load_activities(student["student_id"])
-        status, study_hours, work_hours, total_hours, _ = assess_student(student, activities)
-        rows.append(
+        status, study_hours, work_hours, total_hours, warnings = assess_student(
+            student, activities
+        )
+        hours = weekly_activity_hours(activities)
+        assessed_students.append(
             {
-                "Trạng thái": status,
-                "Sinh viên": student["full_name"],
-                "MSSV": student["student_id"],
-                "Mã ngành": student["major_code"],
-                "GPA": f"{student['current_gpa']:.2f}",
-                "Tín chỉ": student["credits"],
-                "Học (giờ/tuần)": round(study_hours, 1),
-                "Làm thêm (giờ/tuần)": round(work_hours, 1),
-                "Tổng lịch (giờ/tuần)": round(total_hours, 1),
+                "student": student,
+                "activities": activities,
+                "status": status,
+                "study_hours": study_hours,
+                "outside_hours": hours["outside"],
+                "work_hours": work_hours,
+                "total_hours": total_hours,
+                "warning_level": get_academic_warning_level(student),
+                "warnings": warnings,
             }
         )
+
+    status_order = {"Đỏ": 0, "Vàng": 1, "Xanh": 2}
+    warning_order = {"Mức 3": 0, "Mức 2": 1, "Mức 1": 2, "Không": 3}
+    assessed_students.sort(
+        key=lambda item: (
+            status_order[item["status"]],
+            warning_order[item["warning_level"]],
+            item["student"]["full_name"],
+        )
+    )
+
+    filter_columns = st.columns(2)
+    selected_status = filter_columns[0].selectbox(
+        "Lọc theo Màu trạng thái",
+        ["Tất cả", "Đỏ", "Vàng", "Xanh"],
+        key="advisor_status_filter",
+    )
+    selected_warning = filter_columns[1].selectbox(
+        "Lọc theo Mức cảnh báo",
+        ["Tất cả", "Mức 3", "Mức 2", "Mức 1", "Không"],
+        key="advisor_warning_filter",
+    )
+    filtered_students = [
+        item
+        for item in assessed_students
+        if (selected_status == "Tất cả" or item["status"] == selected_status)
+        and (
+            selected_warning == "Tất cả"
+            or item["warning_level"] == selected_warning
+        )
+    ]
+
+    columns = [
+        "Trạng thái",
+        "Sinh viên",
+        "MSSV",
+        "Mã ngành",
+        "GPA",
+        "Tín chỉ ĐK",
+        "TC tích lũy",
+        "TC nợ (Kỳ/Tổng)",
+        "Cảnh báo học tập",
+        "Học (giờ/tuần)",
+        "Ngoài giờ (giờ/tuần)",
+        "Làm thêm (giờ/tuần)",
+        "Tổng lịch (giờ/tuần)",
+    ]
+    rows = [
+        {
+            "Trạng thái": item["status"],
+            "Sinh viên": item["student"]["full_name"],
+            "MSSV": item["student"]["student_id"],
+            "Mã ngành": item["student"]["major_code"],
+            "GPA": round(item["student"]["current_gpa"], 2),
+            "Tín chỉ ĐK": item["student"]["credits"],
+            "TC tích lũy": item["student"]["accumulated_credits"],
+            "TC nợ (Kỳ/Tổng)": (
+                f"{item['student']['failed_credits_term']} / "
+                f"{item['student']['failed_credits_total']}"
+            ),
+            "Cảnh báo học tập": item["warning_level"],
+            "Học (giờ/tuần)": round(item["study_hours"], 1),
+            "Ngoài giờ (giờ/tuần)": round(item["outside_hours"], 1),
+            "Làm thêm (giờ/tuần)": round(item["work_hours"], 1),
+            "Tổng lịch (giờ/tuần)": round(item["total_hours"], 1),
+        }
+        for item in filtered_students
+    ]
+    table = pd.DataFrame(rows, columns=columns)
+    status_styles = {
+        "Đỏ": "background-color: #fee2e2; color: #991b1b; font-weight: bold",
+        "Vàng": "background-color: #fef3c7; color: #92400e; font-weight: bold",
+        "Xanh": "background-color: #dcfce7; color: #166534; font-weight: bold",
+    }
+    warning_styles = {
+        "Mức 3": "background-color: #fecaca; color: #7f1d1d; font-weight: bold",
+        "Mức 2": "background-color: #fed7aa; color: #9a3412; font-weight: bold",
+        "Mức 1": "background-color: #fef3c7; color: #92400e; font-weight: bold",
+        "Không": "background-color: #f3f4f6; color: #374151",
+    }
+    styled_table = table.style
+    for column, styles in (
+        ("Trạng thái", status_styles),
+        ("Cảnh báo học tập", warning_styles),
+    ):
+        style_function = lambda value, palette=styles: palette.get(value, "")
+        if hasattr(styled_table, "map"):
+            styled_table = styled_table.map(style_function, subset=[column])
+        else:
+            styled_table = styled_table.applymap(style_function, subset=[column])
+
     st.caption(
         "Tổng hợp lịch tuần từ thứ Hai đến Chủ nhật. "
-        "Màu sắc là gợi ý sàng lọc, không thay thế đánh giá của cố vấn."
+        "Sinh viên Đỏ và mức cảnh báo cao được ưu tiên hiển thị."
     )
-    st.dataframe(rows, width="stretch", hide_index=True)
+    st.dataframe(styled_table, width="stretch", hide_index=True)
 
     st.subheader("Gợi ý trao đổi")
-    for student in students:
-        activities = load_activities(student["student_id"])
-        status, _, _, _, warnings = assess_student(student, activities)
-        if status != "Xanh" or student["current_gpa"] < student["target_gpa"]:
+    for item in assessed_students:
+        student = item["student"]
+        if item["status"] != "Xanh" or student["current_gpa"] < student["target_gpa"]:
             with st.expander(
-                f"{status} · {student['full_name']} ({student['student_id']})"
+                f"{item['status']} · {student['full_name']} ({student['student_id']})"
             ):
-                for warning in warnings:
+                for warning in item["warnings"]:
                     st.write(f"- {warning}")
                 if student["learning_goal"]:
                     st.write(f"**Mục tiêu:** {student['learning_goal']}")
@@ -1108,6 +1426,35 @@ def render_advisor_page(students):
     _, _, _, _, recipient_warnings = assess_student(
         recipient, recipient_activities
     )
+    with st.expander("Xem chi tiết lịch tuần của sinh viên"):
+        schedule_rows = [
+            {
+                "Thứ": WEEKDAY_LABELS[activity["weekday"]],
+                "Khung giờ": (
+                    f"{activity['start_time']}–{activity['end_time']}"
+                ),
+                "Loại hoạt động": activity["category"],
+                "Tên môn/hoạt động": activity["title"],
+            }
+            for activity in recipient_activities
+        ]
+        if schedule_rows:
+            st.dataframe(
+                pd.DataFrame(
+                    schedule_rows,
+                    columns=[
+                        "Thứ",
+                        "Khung giờ",
+                        "Loại hoạt động",
+                        "Tên môn/hoạt động",
+                    ],
+                ),
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.info("Sinh viên chưa có hoạt động nào trong lịch tuần này.")
+
     suggested_topic = (
         recipient_warnings[0]
         if recipient_warnings
@@ -1137,16 +1484,21 @@ def render_advisor_page(students):
             send_advisor_message(recipient["student_id"], message.strip())
             st.success(f"Đã gửi tin nhắn cho {recipient['full_name']}.")
 
+    st.markdown("**Lịch sử tin nhắn đã gửi**")
     sent_messages = load_advisor_messages(recipient["student_id"])
     if sent_messages:
         with st.expander(
-            f"Tin nhắn đã gửi cho {recipient['full_name']} "
-            f"({len(sent_messages)})"
+            f"{recipient['full_name']} · {len(sent_messages)} tin nhắn",
+            expanded=True,
         ):
             for item in sent_messages:
                 sent_at = datetime.fromisoformat(item["sent_at"])
                 st.caption(f"Đã gửi · {sent_at:%d/%m/%Y %H:%M}")
                 st.write(item["message"])
+    else:
+        st.info("Chưa có tin nhắn nào được gửi cho sinh viên này.")
+
+    render_demo_data_button()
 
 
 def apply_custom_styles():
@@ -1402,7 +1754,7 @@ def main():
             st.info("Tạo hồ sơ sinh viên để bắt đầu lập kế hoạch.")
             render_student_registration()
     else:
-        st.title("Theo dõi sinh viên")
+        st.title("Cố vấn học tập")
         render_advisor_page(students)
 
 
