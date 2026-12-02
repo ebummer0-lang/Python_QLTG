@@ -1414,19 +1414,29 @@ def apply_custom_styles():
         <style>
         :root {
             color-scheme: light;
+            --rose: #ee9fb3;
+            --rose-dark: #a94e69;
+            --rose-light: #fff0f4;
+            --rose-border: #f1d5dc;
+            --leaf: #dce8aa;
+            --ink: #594650;
+            --muted: #8c7c84;
         }
-        body {
-            color: #3b2924;
+        html, body {
+            font-family: "Segoe UI", "Aptos", sans-serif;
+            color: var(--ink);
         }
         [data-testid="stAppViewContainer"] {
-            background: linear-gradient(135deg, #fff1f3 0%, #fff7f8 52%, #ffeff2 100%);
-            color: #3b2924;
+            background: #fffdfd;
+            color: var(--ink);
         }
         [data-testid="stMain"] {
-            background: linear-gradient(135deg, #fff1f3 0%, #fff7f8 52%, #ffeff2 100%);
+            background:
+                radial-gradient(ellipse at 92% 2%, rgba(245, 204, 215, 0.18), transparent 34%),
+                #fffafa;
         }
         [data-testid="stHeader"] {
-            background: rgba(255, 255, 255, 0.88);
+            background: rgba(255, 253, 253, 0.94);
         }
         [data-testid="stMain"] .block-container {
             max-width: 1400px;
@@ -1439,39 +1449,37 @@ def apply_custom_styles():
         [data-testid="stWidgetLabel"] p,
         [data-testid="stCaptionContainer"],
         [data-testid="stCaptionContainer"] p,
-        [data-testid="stSidebar"],
         [data-testid="stMetricLabel"],
         [data-testid="stMetricValue"],
         [data-testid="stMetricDelta"] {
-            color: #3b2924 !important;
-            font-weight: 700;
+            color: var(--ink) !important;
         }
         [data-testid="stWidgetLabel"],
         [data-testid="stWidgetLabel"] p,
         [data-testid="stRadio"] label,
         [data-testid="stCheckbox"] label,
         [data-testid="stExpander"] summary {
-            color: #3b2924 !important;
-            font-weight: 700;
+            color: var(--ink) !important;
+            font-weight: 650;
         }
         [data-testid="stCaptionContainer"] p {
-            font-size: 0.95rem;
-            color: #3b2924 !important;
-            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--muted) !important;
+            font-weight: 500;
         }
         div[class*="st-key-schedule-period"] [data-testid="stCaptionContainer"] p {
-            color: #3b2924 !important;
+            color: var(--ink) !important;
             font-size: 0.92rem;
             font-weight: 400;
             line-height: 1.5;
         }
         div[class*="st-key-distribution-empty-state"] [data-testid="stAlert"] {
-            background: linear-gradient(120deg, #fff0f2 0%, #fff7f8 100%);
-            border: 1px solid #f0c5cc;
-            border-radius: 12px;
+            background: linear-gradient(120deg, #fff0f4, #fffafb);
+            border: 1px solid var(--rose-border);
+            border-radius: 16px;
         }
         div[class*="st-key-distribution-empty-state"] [data-testid="stAlert"] p {
-            color: #3b2924 !important;
+            color: var(--ink) !important;
             font-weight: 400;
         }
         [data-testid="stTextInput"] input,
@@ -1479,109 +1487,158 @@ def apply_custom_styles():
         [data-testid="stDateInput"] input,
         [data-testid="stTimeInput"] input,
         [data-testid="stTextArea"] textarea {
-            color: #3b2924 !important;
+            color: var(--ink) !important;
             background-color: #ffffff !important;
-            border: 1px solid #e5c7cb !important;
-            border-radius: 8px;
-            -webkit-text-fill-color: #3b2924 !important;
-            font-weight: 600;
+            border: 1px solid var(--rose-border) !important;
+            border-radius: 12px;
+            -webkit-text-fill-color: var(--ink) !important;
+            font-weight: 500;
+            transition: border-color 140ms ease, box-shadow 140ms ease;
+        }
+        [data-testid="stTextInput"] input:focus,
+        [data-testid="stNumberInput"] input:focus,
+        [data-testid="stDateInput"] input:focus,
+        [data-testid="stTimeInput"] input:focus,
+        [data-testid="stTextArea"] textarea:focus {
+            border-color: var(--rose) !important;
+            box-shadow: 0 0 0 3px rgba(238, 159, 179, 0.16) !important;
         }
         [data-testid="stTextInput"] input::placeholder,
         [data-testid="stTextArea"] textarea::placeholder {
-            color: #3b2924 !important;
+            color: #aa9ba2 !important;
             opacity: 1;
-            font-weight: 600;
+            font-weight: 400;
         }
         [data-baseweb="select"] > div,
         [data-testid="stDateInput"] [data-baseweb="input"],
         [data-testid="stTimeInput"] [data-baseweb="input"],
         [data-testid="stNumberInput"] [data-baseweb="input"] {
-            color: #3b2924 !important;
+            color: var(--ink) !important;
             background-color: #ffffff !important;
-            border-color: #e5c7cb !important;
+            border-color: var(--rose-border) !important;
+            border-radius: 12px !important;
         }
         [data-baseweb="select"] * {
-            color: #3b2924 !important;
-            font-weight: 600;
+            color: var(--ink) !important;
+            font-weight: 500;
         }
         [data-testid="stSelectbox"] .react-aria-ComboBox {
-            color: #3b2924 !important;
+            color: var(--ink) !important;
             background-color: #ffffff !important;
-            border: 1px solid #e5c7cb !important;
-            border-radius: 8px;
+            border: 1px solid var(--rose-border) !important;
+            border-radius: 12px;
         }
         [data-baseweb="select"] input {
-            color: #3b2924 !important;
-            -webkit-text-fill-color: #3b2924 !important;
+            color: var(--ink) !important;
+            -webkit-text-fill-color: var(--ink) !important;
         }
         [data-baseweb="popover"],
         [data-baseweb="menu"],
         [role="listbox"] {
-            color: #3b2924 !important;
+            color: var(--ink) !important;
             background-color: #ffffff !important;
         }
         [data-baseweb="popover"] * {
-            color: #3b2924 !important;
+            color: var(--ink) !important;
         }
         [data-baseweb="popover"] button,
         [role="option"] {
-            color: #3b2924 !important;
+            color: var(--ink) !important;
             background-color: #ffffff !important;
         }
         [data-baseweb="popover"] button:hover,
         [role="option"]:hover {
-            background-color: #fff0f1 !important;
+            background-color: var(--rose-light) !important;
         }
         h1 {
-            color: #a84355 !important;
-            -webkit-text-fill-color: #a84355 !important;
+            color: var(--rose-dark) !important;
+            -webkit-text-fill-color: var(--rose-dark) !important;
             font-weight: 800;
             letter-spacing: -0.035em;
+            line-height: 1.15;
         }
         h2, h3 {
-            color: #4a302a;
-            font-weight: 750;
-            border-left: 3px solid #e8b5bc;
-            padding-left: 0.55rem;
+            color: #725361;
+            font-weight: 700;
+            border-left: 3px solid var(--rose);
+            padding-left: 0.65rem;
         }
         [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #fff1f2 0%, #ffffff 62%, #fff7f7 100%);
-            border-right: 1px solid rgba(166, 78, 90, 0.14);
+            background: #ffffff;
+            border-right: 1px solid #f4e7eb;
+            box-shadow: 5px 0 22px rgba(111, 69, 84, 0.035);
+        }
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+            color: var(--rose-dark) !important;
+            font-weight: 700;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label {
+            border-radius: 999px;
+            padding: 0.55rem 0.8rem;
+            transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+            background: #fff4f6;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
+            background: linear-gradient(110deg, #f8c5d2, #f3a9bc);
+            box-shadow: 0 4px 12px rgba(216, 125, 151, 0.17);
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) * {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
         }
         [data-testid="stMetric"] {
-            background: linear-gradient(145deg, #ffffff, #fff4f4);
-            border: 1px solid rgba(216, 159, 167, 0.48);
-            border-radius: 14px;
-            padding: 1rem 1.1rem;
-            box-shadow: 0 5px 18px rgba(132, 59, 50, 0.05);
+            background: linear-gradient(145deg, #ffffff, #fff6f8);
+            border: 1px solid var(--rose-border);
+            border-radius: 18px;
+            padding: 1rem 1.15rem;
+            box-shadow: 0 7px 22px rgba(111, 69, 84, 0.055);
+        }
+        [data-testid="stMetricLabel"] {
+            color: var(--muted) !important;
+            font-weight: 600;
+        }
+        [data-testid="stMetricValue"] {
+            color: var(--rose-dark) !important;
+            font-weight: 750;
         }
         [data-testid="stForm"] {
-            background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 246, 246, 0.98));
-            border: 1px solid rgba(166, 78, 90, 0.14);
+            background: linear-gradient(145deg, #ffffff, #fffafb);
+            border: 1px solid #f1e1e6;
+            border-radius: 20px;
+            padding: 1.3rem;
+            box-shadow: 0 8px 26px rgba(111, 69, 84, 0.05);
+        }
+        [data-testid="stExpander"] {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid #f1e1e6;
             border-radius: 16px;
-            padding: 1.25rem;
-            box-shadow: 0 8px 24px rgba(132, 59, 50, 0.05);
+            box-shadow: 0 4px 15px rgba(111, 69, 84, 0.035);
+        }
+        [data-testid="stExpander"] summary:hover {
+            color: var(--rose-dark) !important;
         }
         [data-testid="stDataFrame"] {
-            border: 1px solid rgba(166, 78, 90, 0.14);
-            border-radius: 14px;
+            border: 1px solid #f1e1e6;
+            border-radius: 16px;
             overflow: hidden;
-            box-shadow: 0 5px 18px rgba(132, 59, 50, 0.05);
+            box-shadow: 0 6px 20px rgba(111, 69, 84, 0.045);
         }
         div[class*="st-key-schedule-study"] {
-            background: #e8f5f1;
-            border-color: #b7ddd3;
-            color: #3b2924;
+            background: #eef4d8;
+            border-color: #d8e4ae;
+            color: var(--ink);
         }
         div[class*="st-key-schedule-extracurricular"] {
-            background: #eaf0fc;
-            border-color: #c5d4f1;
-            color: #3b2924;
+            background: #f1edfb;
+            border-color: #ddd4f0;
+            color: var(--ink);
         }
         div[class*="st-key-schedule-work"] {
-            background: #fff3df;
-            border-color: #f0d7ad;
-            color: #3b2924;
+            background: #fff0e7;
+            border-color: #f3d4c3;
+            color: var(--ink);
         }
         div[class*="st-key-schedule-study-"],
         div[class*="st-key-schedule-extracurricular-"],
@@ -1598,33 +1655,59 @@ def apply_custom_styles():
             white-space: nowrap !important;
             font-family: inherit;
             font-size: 0.78rem;
-            color: #3b2924 !important;
+            color: var(--ink) !important;
             font-weight: 700;
         }
         div.stButton > button,
         div.stFormSubmitButton > button {
-            border: 1px solid #e9c2c7;
-            border-radius: 10px;
-            color: #3b2924 !important;
-            -webkit-text-fill-color: #3b2924;
-            background: linear-gradient(120deg, #f8e3e5 0%, #f3d9dc 100%);
-            font-weight: 600;
-            transition: transform 120ms ease, box-shadow 120ms ease;
+            border: 1px solid #f0c6d1;
+            border-radius: 999px;
+            color: #784b5b !important;
+            -webkit-text-fill-color: #784b5b;
+            background: linear-gradient(110deg, #ffe5eb, #f8c4d1);
+            font-weight: 650;
+            transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
         }
         div.stButton > button *,
         div.stFormSubmitButton > button * {
-            color: #3b2924 !important;
-            -webkit-text-fill-color: #3b2924;
+            color: #784b5b !important;
+            -webkit-text-fill-color: #784b5b;
         }
         div.stButton > button:hover,
         div.stFormSubmitButton > button:hover {
-            color: #3b2924 !important;
-            background: linear-gradient(120deg, #f1d0d4 0%, #ecc3c8 100%);
-            box-shadow: 0 5px 14px rgba(164, 71, 48, 0.12);
+            color: #704052 !important;
+            background: linear-gradient(110deg, #f9d1db, #f2adbf);
+            box-shadow: 0 6px 16px rgba(216, 125, 151, 0.2);
             transform: translateY(-1px);
         }
+        div.stButton > button:focus-visible,
+        div.stFormSubmitButton > button:focus-visible {
+            outline: 3px solid rgba(238, 159, 179, 0.42);
+            outline-offset: 2px;
+        }
         [data-testid="stAlert"] {
-            border-radius: 12px;
+            border-radius: 16px;
+        }
+        [data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {
+            background: #fff0f4 !important;
+        }
+        [data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
+            background: #f0f5df !important;
+        }
+        [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {
+            background: #fff4e2 !important;
+        }
+        [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {
+            background: #fff0ee !important;
+        }
+        @media (max-width: 768px) {
+            [data-testid="stMain"] .block-container {
+                padding: 1.25rem 1rem 2rem;
+            }
+            [data-testid="stForm"] {
+                padding: 1rem;
+                border-radius: 16px;
+            }
         }
         </style>
         """,
