@@ -1,4 +1,6 @@
+import hashlib
 import html
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
@@ -9,6 +11,7 @@ import streamlit as st
 
 
 DATABASE_PATH = Path(__file__).with_name("student_planner.db")
+PASSWORD_HASH_ITERATIONS = 600_000
 ACTIVITY_TYPES = ["Học", "Học trên giảng đường", "Hoạt động ngoài giờ", "Làm thêm"]
 RECURRING_ACTIVITY_TYPE = "Học trên giảng đường"
 DEFAULT_WEEK_ONE_START = date(2026, 9, 7)
@@ -69,6 +72,17 @@ def initialize_database():
                 learning_goal TEXT NOT NULL DEFAULT '',
                 failed_credits_term INTEGER NOT NULL DEFAULT 0,
                 failed_credits_total INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS accounts (
+                username TEXT PRIMARY KEY,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('student', 'advisor')),
+                student_id TEXT UNIQUE REFERENCES students(student_id),
+                created_at TEXT NOT NULL,
+                CHECK (
+                    (role = 'student' AND student_id IS NOT NULL)
+                    OR (role = 'advisor' AND student_id IS NULL)
+                )
             );
             CREATE TABLE IF NOT EXISTS activities (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -184,6 +198,157 @@ def load_students():
         return connection.execute(
             "SELECT * FROM students ORDER BY full_name"
         ).fetchall()
+
+
+def load_student(student_id):
+    with get_connection() as connection:
+        return connection.execute(
+            "SELECT * FROM students WHERE student_id = ?", (student_id,)
+        ).fetchone()
+
+
+def load_account(username):
+    with get_connection() as connection:
+        return connection.execute(
+            "SELECT * FROM accounts WHERE username = ?", (username,)
+        ).fetchone()
+
+
+def hash_password(password):
+    salt = secrets.token_bytes(16)
+    password_hash = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt,
+        PASSWORD_HASH_ITERATIONS,
+    )
+    return (
+        f"pbkdf2_sha256${PASSWORD_HASH_ITERATIONS}"
+        f"${salt.hex()}${password_hash.hex()}"
+    )
+
+
+def verify_password(password, encoded_hash):
+    try:
+        algorithm, iterations, salt_hex, hash_hex = encoded_hash.split("$")
+        if algorithm != "pbkdf2_sha256":
+            return False
+        iterations = int(iterations)
+        if not 100_000 <= iterations <= 1_000_000:
+            return False
+        expected_hash = bytes.fromhex(hash_hex)
+        actual_hash = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            bytes.fromhex(salt_hex),
+            iterations,
+        )
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return secrets.compare_digest(actual_hash, expected_hash)
+
+
+def register_student_account(student_id, full_name, password, profile=None):
+    student_id = student_id.strip()
+    full_name = " ".join(full_name.split())
+    if not student_id or not full_name:
+        return "Vui lòng nhập MSSV và họ tên."
+    if len(password) < 8:
+        return "Mật khẩu phải có ít nhất 8 ký tự."
+    if profile is not None and not profile["major_code"].strip():
+        return "Vui lòng nhập mã ngành."
+
+    password_hash = hash_password(password)
+    try:
+        with get_connection() as connection:
+            if connection.execute(
+                "SELECT 1 FROM accounts WHERE username = ?", (student_id,)
+            ).fetchone():
+                return "MSSV này đã có tài khoản."
+
+            existing_student = connection.execute(
+                "SELECT full_name FROM students WHERE student_id = ?",
+                (student_id,),
+            ).fetchone()
+            if profile is None:
+                if existing_student is None:
+                    return "Không tìm thấy hồ sơ. Hãy chọn tạo hồ sơ mới."
+                if " ".join(existing_student["full_name"].split()).casefold() != (
+                    full_name.casefold()
+                ):
+                    return "MSSV và họ tên không khớp với hồ sơ hiện có."
+                linked_account = connection.execute(
+                    "SELECT 1 FROM accounts WHERE student_id = ?",
+                    (student_id,),
+                ).fetchone()
+                if linked_account:
+                    return "Hồ sơ này đã được liên kết với một tài khoản."
+            else:
+                if existing_student is not None:
+                    return "MSSV đã có hồ sơ. Hãy chọn liên kết hồ sơ hiện có."
+                connection.execute(
+                    """
+                    INSERT INTO students
+                        (student_id, full_name, major_code, credits, current_gpa,
+                         target_gpa, learning_goal, failed_credits_term,
+                         failed_credits_total)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        student_id,
+                        full_name,
+                        profile["major_code"].strip(),
+                        profile["credits"],
+                        profile["current_gpa"],
+                        profile["target_gpa"],
+                        profile["learning_goal"].strip(),
+                        profile["failed_credits_term"],
+                        profile["failed_credits_total"],
+                    ),
+                )
+
+            connection.execute(
+                """
+                INSERT INTO accounts
+                    (username, password_hash, role, student_id, created_at)
+                VALUES (?, ?, 'student', ?, ?)
+                """,
+                (
+                    student_id,
+                    password_hash,
+                    student_id,
+                    datetime.now().astimezone().isoformat(timespec="seconds"),
+                ),
+            )
+    except sqlite3.IntegrityError:
+        return "Không thể tạo tài khoản: MSSV này đã được đăng ký hoặc liên kết."
+    return None
+
+
+def create_advisor_account(username, password):
+    username = username.strip()
+    if not username:
+        return "Vui lòng nhập tên đăng nhập cố vấn."
+    if len(password) < 8:
+        return "Mật khẩu phải có ít nhất 8 ký tự."
+
+    try:
+        with get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO accounts
+                    (username, password_hash, role, student_id, created_at)
+                VALUES (?, ?, 'advisor', NULL, ?)
+                """,
+                (
+                    username,
+                    hash_password(password),
+                    datetime.now().astimezone().isoformat(timespec="seconds"),
+                ),
+            )
+    except sqlite3.IntegrityError:
+        return "Tên đăng nhập này đã tồn tại."
+    return None
 
 
 def load_activities(student_id, start_date=None, end_date=None):
@@ -427,66 +592,109 @@ def assess_student(student, activities, period_days=7):
     return status, hours["study"], hours["work"], hours["total"], warnings
 
 
-def render_student_registration():
-    st.subheader("Tạo hồ sơ sinh viên")
-    with st.form("register_student", clear_on_submit=True):
-        full_name = st.text_input("Họ và tên")
-        student_id = st.text_input("Mã số sinh viên (MSSV)")
-        major_code = st.text_input("Mã ngành")
-        credits = st.number_input(
-            "Tín chỉ đăng ký trong kỳ", min_value=0, max_value=60, step=1
-        )
-        failed_credits_term = st.number_input(
-            "Tín chỉ không đạt trong kỳ", min_value=0, max_value=60, step=1
-        )
-        failed_credits_total = st.number_input(
-            "Tổng tín chỉ không đạt từ đầu khóa",
-            min_value=0,
-            max_value=300,
-            step=1,
-        )
-        current_gpa = st.number_input(
-            "GPA hiện tại (thang 4)", min_value=0.0, max_value=4.0, step=0.01
-        )
-        target_gpa = st.number_input(
-            "GPA mục tiêu (thang 4)", min_value=0.0, max_value=4.0, step=0.01
-        )
-        learning_goal = st.text_area("Mục tiêu học tập")
-        submitted = st.form_submit_button("Lưu hồ sơ")
+def render_auth_page():
+    st.title("Quản lý thời gian học tập")
+    login_tab, registration_tab = st.tabs(["Đăng nhập", "Đăng ký sinh viên"])
 
-    if submitted:
-        if not all(value.strip() for value in (full_name, student_id, major_code)):
-            st.error("Vui lòng nhập họ tên, MSSV và mã ngành.")
-            return
-        with get_connection() as connection:
-            existing = connection.execute(
-                "SELECT 1 FROM students WHERE student_id = ?", (student_id.strip(),)
-            ).fetchone()
-            if existing:
-                st.error("MSSV này đã có hồ sơ.")
-                return
-            connection.execute(
-                """
-                INSERT INTO students
-                    (student_id, full_name, major_code, credits, current_gpa,
-                     target_gpa, learning_goal, failed_credits_term,
-                     failed_credits_total)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    student_id.strip(),
-                    full_name.strip(),
-                    major_code.strip(),
-                    credits,
-                    current_gpa,
-                    target_gpa,
-                    learning_goal.strip(),
-                    failed_credits_term,
-                    failed_credits_total,
-                ),
+    with login_tab:
+        st.caption("Sinh viên đăng nhập bằng MSSV; cố vấn dùng tên đăng nhập được cấp.")
+        with st.form("login_form"):
+            username = st.text_input("Tên đăng nhập")
+            password = st.text_input("Mật khẩu", type="password")
+            login_submitted = st.form_submit_button("Đăng nhập")
+
+        if login_submitted:
+            account = load_account(username.strip())
+            if account is None or not verify_password(
+                password, account["password_hash"]
+            ):
+                st.error("Tên đăng nhập hoặc mật khẩu không đúng.")
+            else:
+                st.session_state["authenticated_username"] = account["username"]
+                st.rerun()
+
+    with registration_tab:
+        st.caption(
+            "Tài khoản đăng ký công khai chỉ có quyền sinh viên. "
+            "Tài khoản cố vấn được cấp riêng."
+        )
+        profile_mode = st.radio(
+            "Hồ sơ sinh viên",
+            ["Liên kết hồ sơ hiện có", "Tạo hồ sơ mới"],
+            horizontal=True,
+            key="student_registration_mode",
+        )
+        with st.form("student_account_registration"):
+            full_name = st.text_input("Họ và tên")
+            student_id = st.text_input("Mã số sinh viên (MSSV)")
+            profile = None
+            if profile_mode == "Tạo hồ sơ mới":
+                major_code = st.text_input("Mã ngành")
+                credits = st.number_input(
+                    "Tín chỉ đăng ký trong kỳ",
+                    min_value=0,
+                    max_value=60,
+                    step=1,
+                )
+                failed_credits_term = st.number_input(
+                    "Tín chỉ không đạt trong kỳ",
+                    min_value=0,
+                    max_value=60,
+                    step=1,
+                )
+                failed_credits_total = st.number_input(
+                    "Tổng tín chỉ không đạt từ đầu khóa",
+                    min_value=0,
+                    max_value=300,
+                    step=1,
+                )
+                current_gpa = st.number_input(
+                    "GPA hiện tại (thang 4)",
+                    min_value=0.0,
+                    max_value=4.0,
+                    step=0.01,
+                )
+                target_gpa = st.number_input(
+                    "GPA mục tiêu (thang 4)",
+                    min_value=0.0,
+                    max_value=4.0,
+                    step=0.01,
+                )
+                learning_goal = st.text_area("Mục tiêu học tập")
+                profile = {
+                    "major_code": major_code,
+                    "credits": credits,
+                    "failed_credits_term": failed_credits_term,
+                    "failed_credits_total": failed_credits_total,
+                    "current_gpa": current_gpa,
+                    "target_gpa": target_gpa,
+                    "learning_goal": learning_goal,
+                }
+            password = st.text_input("Mật khẩu (ít nhất 8 ký tự)", type="password")
+            password_confirmation = st.text_input(
+                "Nhập lại mật khẩu", type="password"
             )
-        st.success("Đã tạo hồ sơ sinh viên.")
-        st.rerun()
+            registration_submitted = st.form_submit_button("Đăng ký")
+
+        if registration_submitted:
+            if not full_name.strip() or not student_id.strip():
+                st.error("Vui lòng nhập họ tên và MSSV.")
+            elif password != password_confirmation:
+                st.error("Hai mật khẩu không khớp.")
+            else:
+                error = register_student_account(
+                    student_id,
+                    full_name,
+                    password,
+                    profile,
+                )
+                if error:
+                    st.error(error)
+                else:
+                    st.session_state["authenticated_username"] = (
+                        student_id.strip()
+                    )
+                    st.rerun()
 
 
 def render_schedule(student):
@@ -1091,13 +1299,116 @@ def render_time_distribution(study_hours, total_hours):
 
 def render_student_page(students):
     student_options = {
-        f"{student['full_name']} ({student['student_id']})": student
-        for student in students
+        student["student_id"]: student for student in students
     }
-    selected_name = st.selectbox(
-        "Chọn hồ sơ sinh viên", list(student_options)
+    selector_columns = st.columns([12, 1], vertical_alignment="bottom")
+    selected_student_id = selector_columns[0].selectbox(
+        "Chọn hồ sơ sinh viên",
+        list(student_options),
+        format_func=lambda student_id: (
+            f"{student_options[student_id]['full_name']} ({student_id})"
+        ),
+        key="student_profile_selector",
     )
-    student = student_options[selected_name]
+    student = student_options[selected_student_id]
+    edit_student_key = "editing_student_profile_id"
+    if selector_columns[1].button(
+        "✏️",
+        help="Sửa hồ sơ sinh viên",
+        key="edit_selected_student_profile",
+    ):
+        st.session_state[edit_student_key] = selected_student_id
+
+    if st.session_state.get(edit_student_key) == selected_student_id:
+        with st.container(border=True):
+            st.subheader("Sửa hồ sơ sinh viên")
+            with st.form(f"edit_student_profile_{selected_student_id}"):
+                st.text_input(
+                    "Mã số sinh viên (MSSV)",
+                    value=student["student_id"],
+                    disabled=True,
+                    help="MSSV không thể thay đổi vì đang liên kết với lịch học.",
+                )
+                full_name = st.text_input(
+                    "Họ và tên", value=student["full_name"]
+                )
+                major_code = st.text_input(
+                    "Mã ngành", value=student["major_code"]
+                )
+                credits = st.number_input(
+                    "Tín chỉ đăng ký trong kỳ",
+                    min_value=0,
+                    max_value=60,
+                    step=1,
+                    value=student["credits"],
+                )
+                failed_credits_term = st.number_input(
+                    "Tín chỉ không đạt trong kỳ",
+                    min_value=0,
+                    max_value=60,
+                    step=1,
+                    value=student["failed_credits_term"],
+                )
+                failed_credits_total = st.number_input(
+                    "Tổng tín chỉ không đạt từ đầu khóa",
+                    min_value=0,
+                    max_value=300,
+                    step=1,
+                    value=student["failed_credits_total"],
+                )
+                current_gpa = st.number_input(
+                    "GPA hiện tại (thang 4)",
+                    min_value=0.0,
+                    max_value=4.0,
+                    step=0.01,
+                    value=student["current_gpa"],
+                )
+                target_gpa = st.number_input(
+                    "GPA mục tiêu (thang 4)",
+                    min_value=0.0,
+                    max_value=4.0,
+                    step=0.01,
+                    value=student["target_gpa"],
+                )
+                learning_goal = st.text_area(
+                    "Mục tiêu học tập", value=student["learning_goal"]
+                )
+                save_profile = st.form_submit_button("Lưu thay đổi")
+
+            if st.button(
+                "Hủy sửa", key=f"cancel_student_edit_{selected_student_id}"
+            ):
+                st.session_state[edit_student_key] = None
+                st.rerun()
+
+            if save_profile:
+                if not full_name.strip() or not major_code.strip():
+                    st.error("Vui lòng nhập họ tên và mã ngành.")
+                else:
+                    with get_connection() as connection:
+                        connection.execute(
+                            """
+                            UPDATE students
+                            SET full_name = ?, major_code = ?, credits = ?,
+                                current_gpa = ?, target_gpa = ?, learning_goal = ?,
+                                failed_credits_term = ?, failed_credits_total = ?
+                            WHERE student_id = ?
+                            """,
+                            (
+                                full_name.strip(),
+                                major_code.strip(),
+                                credits,
+                                current_gpa,
+                                target_gpa,
+                                learning_goal.strip(),
+                                failed_credits_term,
+                                failed_credits_total,
+                                selected_student_id,
+                            ),
+                        )
+                    st.session_state[edit_student_key] = None
+                    st.success("Đã cập nhật hồ sơ sinh viên.")
+                    st.rerun()
 
     week_one_start = load_semester_start_date(student["student_id"])
     semester_key = f"semester_week_one_{student['student_id']}"
@@ -1738,27 +2049,37 @@ def main():
     apply_custom_styles()
     initialize_database()
 
-    students = load_students()
-    with st.sidebar:
-        st.caption("Quản lý lịch học và hoạt động")
-        page = st.radio(
-            "Điều hướng",
-            ["Sinh viên", "Cố vấn học tập"],
-        )
+    username = st.session_state.get("authenticated_username")
+    account = load_account(username) if username else None
+    if account is None:
+        st.session_state.pop("authenticated_username", None)
+        render_auth_page()
+        return
 
-    if page == "Sinh viên":
-        if students:
-            st.title("Quản lý thời gian học tập")
-            with st.expander("Tạo hồ sơ sinh viên"):
-                render_student_registration()
-            render_student_page(students)
-        else:
-            st.title("Quản lý thời gian học tập")
-            st.info("Tạo hồ sơ sinh viên để bắt đầu lập kế hoạch.")
-            render_student_registration()
-    else:
-        st.title("Cố vấn học tập")
+    with st.sidebar:
+        role_label = (
+            "Sinh viên" if account["role"] == "student" else "Cố vấn học tập"
+        )
+        st.caption(f"Đăng nhập: {account['username']} · {role_label}")
+        if st.button("Đăng xuất", key="logout"):
+            st.session_state.pop("authenticated_username", None)
+            st.rerun()
+
+    if account["role"] == "student":
+        student = load_student(account["student_id"])
+        if student is None:
+            st.error("Không tìm thấy hồ sơ sinh viên được liên kết.")
+            st.session_state.pop("authenticated_username", None)
+            return
+        st.title("Quản lý thời gian học tập")
+        render_student_page([student])
+    elif account["role"] == "advisor":
+        students = load_students()
+        st.title("Theo dõi sinh viên")
         render_advisor_page(students)
+    else:
+        st.error("Tài khoản có vai trò không hợp lệ.")
+        st.session_state.pop("authenticated_username", None)
 
 
 if __name__ == "__main__":

@@ -25,11 +25,25 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
+Sinh viên đăng ký trên màn hình đăng nhập: có thể tạo hồ sơ mới hoặc liên kết
+hồ sơ hiện có bằng MSSV và họ tên. Tài khoản sinh viên chỉ xem được hồ sơ của
+mình; thông tin đăng nhập được lưu bằng PBKDF2-HMAC-SHA256. Cố vấn không tự đăng
+ký công khai; tạo tài khoản cố vấn thủ công bằng lệnh sau rồi nhập tên đăng nhập
+và mật khẩu theo lời nhắc:
+
+```powershell
+python create_advisor.py
+```
+
+Sau khi đăng nhập, sinh viên chỉ thấy trang lập kế hoạch của mình; cố vấn thấy
+trang theo dõi tất cả sinh viên.
+
 Ứng dụng cung cấp hai chế độ:
 
 - **Sinh viên:** tạo hồ sơ bằng họ tên, MSSV, mã ngành; nhập tín chỉ, GPA,
-  mục tiêu học tập và thời gian biểu. Môn học trên giảng đường chỉ cần nhập ngày
-  học trong tuần và giờ bắt đầu/kết thúc; lịch được lặp từ tuần 1 đến tuần 19
+  mục tiêu học tập và thời gian biểu; có thể bấm nút bút cạnh bộ chọn hồ sơ để
+  cập nhật thông tin (MSSV được giữ cố định). Môn học trên giảng đường chỉ cần
+  nhập ngày học trong tuần và giờ bắt đầu/kết thúc; lịch được lặp từ tuần 1 đến tuần 19
   tính theo ngày bắt đầu tuần 1 đã thiết lập (mặc định 07/09/2026). Các hoạt
   động khác vẫn nhập theo ngày. Lịch tuần hiển thị ngày cụ thể, ngày hiện tại
   và số tuần học; có thể đọc tin nhắn từ cố vấn, xem thống kê, chỉnh sửa hoặc xóa
@@ -44,7 +58,7 @@ lưới theo giờ từ **thứ Hai đến Chủ nhật**, cùng biểu đồ ph
 ngoài giờ** và **Làm thêm**.
 
 Dữ liệu được lưu trong `student_planner.db` cùng thư mục với `app.py`.
-Đây là bản mẫu học tập: chưa có đăng nhập/phân quyền và việc đánh giá dựa trên
-dữ liệu do người dùng nhập, không phải kết nối với hệ thống đào tạo. Khi triển
-khai trên dịch vụ cloud, cần dùng cơ sở dữ liệu bền vững riêng nếu muốn giữ lịch
-và tin nhắn qua các lần khởi động lại ứng dụng.
+Đây là bản mẫu học tập: việc liên kết hồ sơ hiện có chỉ dựa trên MSSV và họ tên,
+không xác minh danh tính qua hệ thống bên ngoài; việc đánh giá cũng dựa trên dữ
+liệu do người dùng nhập. Khi triển khai trên dịch vụ cloud, cần dùng cơ sở dữ
+liệu bền vững riêng nếu muốn giữ lịch và tin nhắn qua các lần khởi động lại ứng dụng.
