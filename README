@@ -25,10 +25,11 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Sinh viên đăng nhập bằng MSSV; ứng dụng không cung cấp đăng ký công khai. Tài
-khoản sinh viên chỉ xem được hồ sơ của mình; thông tin đăng nhập được lưu bằng
-PBKDF2-HMAC-SHA256. Cố vấn không tự đăng ký công khai; tạo tài khoản cố vấn thủ
-công bằng lệnh sau rồi nhập tên đăng nhập và mật khẩu theo lời nhắc:
+Sinh viên có thể đăng ký bằng cách liên kết hồ sơ hiện có qua MSSV và họ tên,
+hoặc tạo hồ sơ mới. Việc liên kết chỉ đối chiếu MSSV và họ tên, không xác minh
+danh tính qua bên ngoài. Tài khoản sinh viên chỉ xem được hồ sơ của mình; mật
+khẩu được lưu bằng PBKDF2-HMAC-SHA256. Cố vấn không tự đăng ký công khai; tạo
+tài khoản cố vấn thủ công bằng lệnh sau rồi nhập tên đăng nhập và mật khẩu:
 
 ```powershell
 python create_advisor.py

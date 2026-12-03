@@ -164,6 +164,43 @@ class StudentAssessmentTests(unittest.TestCase):
 
         self.assertNotIn("accumulated_credits", columns)
 
+    def test_student_registration_links_matching_existing_profile(self):
+        with app.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO students (student_id, full_name, major_code)
+                VALUES ('S001', 'Sinh viên cũ', 'CS')
+                """
+            )
+
+        error = app.register_student_account(
+            "S001", "  Sinh viên   cũ ", "student-pass-123"
+        )
+
+        self.assertIsNone(error)
+        account = app.load_account("S001")
+        self.assertEqual(account["role"], "student")
+        self.assertEqual(account["student_id"], "S001")
+        self.assertTrue(
+            app.verify_password("student-pass-123", account["password_hash"])
+        )
+
+    def test_student_registration_rejects_mismatched_profile_name(self):
+        with app.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO students (student_id, full_name, major_code)
+                VALUES ('S001', 'Sinh viên cũ', 'CS')
+                """
+            )
+
+        error = app.register_student_account(
+            "S001", "Người khác", "student-pass-123"
+        )
+
+        self.assertIn("không khớp", error)
+        self.assertIsNone(app.load_account("S001"))
+
     def test_streamlit_secrets_create_and_sync_advisor_account(self):
         advisor_secrets = {
             "advisor": {"username": "cloud-advisor", "password": "first-pass-123"}

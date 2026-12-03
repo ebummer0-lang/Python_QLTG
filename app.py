@@ -671,7 +671,9 @@ def assess_student(student, activities, period_days=7):
 
 def render_auth_page():
     st.title("Quản lý thời gian học tập")
-    student_tab, advisor_tab = st.tabs(["Sinh viên", "Cố vấn học tập"])
+    student_tab, registration_tab, advisor_tab = st.tabs(
+        ["Sinh viên", "Đăng ký sinh viên", "Cố vấn học tập"]
+    )
 
     with student_tab:
         with st.form("student_login_form"):
@@ -694,6 +696,99 @@ def render_auth_page():
             else:
                 st.session_state["authenticated_username"] = account["username"]
                 st.rerun()
+
+    with registration_tab:
+        st.caption(
+            "Bạn có thể liên kết hồ sơ hiện có bằng MSSV và họ tên, "
+            "hoặc tạo hồ sơ mới."
+        )
+        st.warning(
+            "Liên kết hồ sơ hiện có chỉ đối chiếu MSSV và họ tên, "
+            "không xác minh danh tính qua bên ngoài."
+        )
+        profile_mode = st.radio(
+            "Hồ sơ sinh viên",
+            ["Liên kết hồ sơ hiện có", "Tạo hồ sơ mới"],
+            horizontal=True,
+            key="student_registration_mode",
+        )
+        with st.form("student_account_registration"):
+            full_name = st.text_input("Họ và tên")
+            student_id = st.text_input("Mã số sinh viên (MSSV)")
+            profile = None
+            if profile_mode == "Tạo hồ sơ mới":
+                major_code = st.text_input("Mã ngành")
+                credits = st.number_input(
+                    "Tín chỉ đăng ký trong kỳ",
+                    min_value=0,
+                    max_value=60,
+                    step=1,
+                )
+                failed_credits_term = st.number_input(
+                    "Tín chỉ không đạt trong kỳ",
+                    min_value=0,
+                    max_value=60,
+                    step=1,
+                )
+                failed_credits_total = st.number_input(
+                    "Tổng tín chỉ không đạt từ đầu khóa",
+                    min_value=0,
+                    max_value=300,
+                    step=1,
+                )
+                current_gpa = st.number_input(
+                    "GPA hiện tại (thang 4)",
+                    min_value=0.0,
+                    max_value=4.0,
+                    step=0.01,
+                )
+                target_gpa = st.number_input(
+                    "GPA mục tiêu (thang 4)",
+                    min_value=0.0,
+                    max_value=4.0,
+                    step=0.01,
+                )
+                learning_goal = st.text_area("Mục tiêu học tập")
+                profile = {
+                    "major_code": major_code,
+                    "credits": credits,
+                    "failed_credits_term": failed_credits_term,
+                    "failed_credits_total": failed_credits_total,
+                    "current_gpa": current_gpa,
+                    "target_gpa": target_gpa,
+                    "learning_goal": learning_goal,
+                }
+            password = st.text_input(
+                "Mật khẩu (ít nhất 8 ký tự)",
+                type="password",
+                key="student_registration_password",
+            )
+            password_confirmation = st.text_input(
+                "Nhập lại mật khẩu",
+                type="password",
+                key="student_registration_password_confirmation",
+            )
+            registration_submitted = st.form_submit_button("Đăng ký")
+
+        if registration_submitted:
+            if not full_name.strip() or not student_id.strip():
+                st.error("Vui lòng nhập họ tên và MSSV.")
+            elif password != password_confirmation:
+                st.error("Hai mật khẩu không khớp.")
+            else:
+                error = register_student_account(
+                    student_id,
+                    full_name,
+                    password,
+                    profile,
+                )
+                if error:
+                    st.error(error)
+                else:
+                    st.session_state["authenticated_username"] = (
+                        student_id.strip()
+                    )
+                    st.rerun()
 
     with advisor_tab:
         with st.form("advisor_login_form"):
