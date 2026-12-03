@@ -26,8 +26,7 @@ python -m streamlit run app.py
 ```
 
 Sinh viên có thể đăng ký bằng cách liên kết hồ sơ hiện có qua MSSV và họ tên,
-hoặc tạo hồ sơ mới. Việc liên kết chỉ đối chiếu MSSV và họ tên, không xác minh
-danh tính qua bên ngoài. Tài khoản sinh viên chỉ xem được hồ sơ của mình; mật
+hoặc tạo hồ sơ mới. Tài khoản sinh viên chỉ xem được hồ sơ của mình; mật
 khẩu được lưu bằng PBKDF2-HMAC-SHA256. Cố vấn không tự đăng ký công khai; tạo
 tài khoản cố vấn thủ công bằng lệnh sau rồi nhập tên đăng nhập và mật khẩu:
 
@@ -47,6 +46,7 @@ password = "a-password-of-at-least-8-characters"
 Ứng dụng sẽ tạo hoặc đồng bộ tài khoản cố vấn khi chạy. Giữ các giá trị này
 trong Streamlit Secrets, không đưa chúng lên GitHub. Khi triển khai thực tế,
 hãy dùng mật khẩu riêng và đủ mạnh.
+Chia sẻ mật khẩu với mentor qua kênh riêng, không ghi mật khẩu thật vào README.
 
 Sau khi đăng nhập, sinh viên chỉ thấy trang lập kế hoạch của mình; cố vấn thấy
 trang theo dõi tất cả sinh viên.
