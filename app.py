@@ -1579,16 +1579,16 @@ def render_student_page(students):
     reference_date = st.session_state.setdefault(reference_key, date.today())
     start_date = start_of_week(reference_date)
     end_date = start_date + timedelta(days=6)
-    controls = st.columns([0.6, 3.8, 1, 0.6], vertical_alignment="center")
+    controls = st.columns([0.6, 0.6, 3.8, 1], vertical_alignment="center")
     if controls[0].button("‹", key=f"calendar_previous_{student['student_id']}"):
         st.session_state[reference_key] = reference_date - timedelta(days=7)
         st.rerun()
-    controls[1].markdown("**Thời khóa biểu tuần**")
-    if controls[2].button("Tuần này", key=f"calendar_today_{student['student_id']}"):
-        st.session_state[reference_key] = date.today()
-        st.rerun()
-    if controls[3].button("›", key=f"calendar_next_{student['student_id']}"):
+    if controls[1].button("›", key=f"calendar_next_{student['student_id']}"):
         st.session_state[reference_key] = reference_date + timedelta(days=7)
+        st.rerun()
+    controls[2].markdown("**Thời khóa biểu tuần**")
+    if controls[3].button("Tuần này", key=f"calendar_today_{student['student_id']}"):
+        st.session_state[reference_key] = date.today()
         st.rerun()
 
     activities = load_activities(student["student_id"], start_date, end_date)
