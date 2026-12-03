@@ -2,12 +2,14 @@ import hashlib
 import html
 import secrets
 import sqlite3
+from collections.abc import Mapping
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 
 
 DATABASE_PATH = Path(__file__).with_name("student_planner.db")
@@ -349,6 +351,81 @@ def create_advisor_account(username, password):
     except sqlite3.IntegrityError:
         return "Tên đăng nhập này đã tồn tại."
     return None
+
+
+def ensure_advisor_account(username, password):
+    username = username.strip()
+    if not username:
+        return "Vui lòng cấu hình tên đăng nhập cố vấn."
+    if len(password) < 8:
+        return "Mật khẩu cố vấn phải có ít nhất 8 ký tự."
+
+    with get_connection() as connection:
+        account = connection.execute(
+            "SELECT role, password_hash FROM accounts WHERE username = ?",
+            (username,),
+        ).fetchone()
+        if account is not None and account["role"] != "advisor":
+            return "Tên đăng nhập đã được sử dụng bởi tài khoản không phải cố vấn."
+        if account is not None and verify_password(
+            password, account["password_hash"]
+        ):
+            return None
+
+        password_hash = hash_password(password)
+        if account is None:
+            connection.execute(
+                """
+                INSERT INTO accounts
+                    (username, password_hash, role, student_id, created_at)
+                VALUES (?, ?, 'advisor', NULL, ?)
+                """,
+                (
+                    username,
+                    password_hash,
+                    datetime.now().astimezone().isoformat(timespec="seconds"),
+                ),
+            )
+        else:
+            connection.execute(
+                """
+                UPDATE accounts SET password_hash = ?
+                WHERE username = ? AND role = 'advisor'
+                """,
+                (password_hash, username),
+            )
+    return None
+
+
+def provision_advisor_from_secrets():
+    try:
+        advisor_secrets = st.secrets["advisor"]
+    except StreamlitSecretNotFoundError:
+        advisor_secrets = None
+    except KeyError:
+        advisor_secrets = None
+
+    if advisor_secrets is None:
+        with get_connection() as connection:
+            account_exists = connection.execute(
+                "SELECT 1 FROM accounts WHERE role = 'advisor' LIMIT 1"
+            ).fetchone()
+        if account_exists:
+            return None
+        return (
+            "Chưa có tài khoản cố vấn trên môi trường này. "
+            "Hãy cấu hình [advisor] trong Streamlit Secrets."
+        )
+
+    if not isinstance(advisor_secrets, Mapping):
+        return "Cấu hình advisor trong Streamlit Secrets không hợp lệ."
+
+    username = advisor_secrets.get("username")
+    password = advisor_secrets.get("password")
+    if not isinstance(username, str) or not isinstance(password, str):
+        return "Streamlit Secrets cần có advisor.username và advisor.password."
+
+    return ensure_advisor_account(username, password)
 
 
 def load_activities(student_id, start_date=None, end_date=None):
@@ -1992,6 +2069,9 @@ def main():
     )
     apply_custom_styles()
     initialize_database()
+    advisor_setup_error = provision_advisor_from_secrets()
+    if advisor_setup_error:
+        st.warning(advisor_setup_error)
 
     username = st.session_state.get("authenticated_username")
     account = load_account(username) if username else None

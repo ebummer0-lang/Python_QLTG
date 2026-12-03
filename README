@@ -25,15 +25,27 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Sinh viên đăng ký trên màn hình đăng nhập: có thể tạo hồ sơ mới hoặc liên kết
-hồ sơ hiện có bằng MSSV và họ tên. Tài khoản sinh viên chỉ xem được hồ sơ của
-mình; thông tin đăng nhập được lưu bằng PBKDF2-HMAC-SHA256. Cố vấn không tự đăng
-ký công khai; tạo tài khoản cố vấn thủ công bằng lệnh sau rồi nhập tên đăng nhập
-và mật khẩu theo lời nhắc:
+Sinh viên đăng nhập bằng MSSV; ứng dụng không cung cấp đăng ký công khai. Tài
+khoản sinh viên chỉ xem được hồ sơ của mình; thông tin đăng nhập được lưu bằng
+PBKDF2-HMAC-SHA256. Cố vấn không tự đăng ký công khai; tạo tài khoản cố vấn thủ
+công bằng lệnh sau rồi nhập tên đăng nhập và mật khẩu theo lời nhắc:
 
 ```powershell
 python create_advisor.py
 ```
+
+Trên Streamlit Cloud, hãy thêm thông tin đăng nhập vào **App settings → Secrets**
+thay vì tải cơ sở dữ liệu cục bộ lên:
+
+```toml
+[advisor]
+username = "your-advisor-username"
+password = "a-password-of-at-least-8-characters"
+```
+
+Ứng dụng sẽ tạo hoặc đồng bộ tài khoản cố vấn khi chạy. Giữ các giá trị này
+trong Streamlit Secrets, không đưa chúng lên GitHub. Khi triển khai thực tế,
+hãy dùng mật khẩu riêng và đủ mạnh.
 
 Sau khi đăng nhập, sinh viên chỉ thấy trang lập kế hoạch của mình; cố vấn thấy
 trang theo dõi tất cả sinh viên.

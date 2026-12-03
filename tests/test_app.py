@@ -164,6 +164,31 @@ class StudentAssessmentTests(unittest.TestCase):
 
         self.assertNotIn("accumulated_credits", columns)
 
+    def test_streamlit_secrets_create_and_sync_advisor_account(self):
+        advisor_secrets = {
+            "advisor": {"username": "cloud-advisor", "password": "first-pass-123"}
+        }
+        with patch.object(app.st, "secrets", advisor_secrets):
+            self.assertIsNone(app.provision_advisor_from_secrets())
+
+        account = app.load_account("cloud-advisor")
+        self.assertEqual(account["role"], "advisor")
+        self.assertTrue(app.verify_password("first-pass-123", account["password_hash"]))
+
+        advisor_secrets["advisor"]["password"] = "updated-pass-456"
+        with patch.object(app.st, "secrets", advisor_secrets):
+            self.assertIsNone(app.provision_advisor_from_secrets())
+
+        account = app.load_account("cloud-advisor")
+        self.assertTrue(app.verify_password("updated-pass-456", account["password_hash"]))
+
+    def test_missing_streamlit_advisor_secrets_reports_setup_requirement(self):
+        with patch.object(app.st, "secrets", {}):
+            message = app.provision_advisor_from_secrets()
+
+        self.assertIn("Streamlit Secrets", message)
+        self.assertIsNone(app.load_account("advisor"))
+
 
 if __name__ == "__main__":
     unittest.main()
