@@ -114,6 +114,14 @@ class StudentAssessmentTests(unittest.TestCase):
             "Xanh",
         )
 
+    def test_personal_activities_count_as_outside_hours(self):
+        hours = app.weekly_activity_hours(
+            [self.activity("Cá nhân", "08:00", "10:00")]
+        )
+
+        self.assertEqual(hours["outside"], 2)
+        self.assertEqual(hours["study"], 0)
+
     def test_existing_database_migrates_without_losing_students(self):
         legacy_path = Path(self.temp_dir.name) / "legacy.db"
         connection = sqlite3.connect(legacy_path)

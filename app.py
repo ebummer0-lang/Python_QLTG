@@ -14,7 +14,20 @@ from streamlit.errors import StreamlitSecretNotFoundError
 
 DATABASE_PATH = Path(__file__).with_name("student_planner.db")
 PASSWORD_HASH_ITERATIONS = 600_000
-ACTIVITY_TYPES = ["Học", "Học trên giảng đường", "Hoạt động ngoài giờ", "Làm thêm"]
+ACTIVITY_TYPES = [
+    "Học",
+    "Học trên giảng đường",
+    "Hoạt động ngoài giờ",
+    "Làm thêm",
+    "Cá nhân",
+]
+ACTIVITY_FORM_CATEGORIES = ("Học tập", "Làm thêm", "Ngoại khóa", "Cá nhân")
+ACTIVITY_FORM_CATEGORY_MAP = {
+    "Học tập": "Học",
+    "Làm thêm": "Làm thêm",
+    "Ngoại khóa": "Hoạt động ngoài giờ",
+    "Cá nhân": "Cá nhân",
+}
 RECURRING_ACTIVITY_TYPE = "Học trên giảng đường"
 DEFAULT_WEEK_ONE_START = date(2026, 9, 7)
 LEGACY_WEEK_ONE_START = date(2026, 9, 6)
@@ -28,6 +41,7 @@ ACTIVITY_COLORS = {
     RECURRING_ACTIVITY_TYPE: "study",
     "Hoạt động ngoài giờ": "extracurricular",
     "Làm thêm": "work",
+    "Cá nhân": "extracurricular",
 }
 WEEKDAY_LABELS = (
     "Thứ 2",
@@ -676,7 +690,7 @@ def weekly_activity_hours(activities, period_days=7):
     outside_hours = sum(
         hours_between(item["start_time"], item["end_time"])
         for item in activities
-        if item["category"] == "Hoạt động ngoài giờ"
+        if item["category"] in ("Hoạt động ngoài giờ", "Cá nhân")
     )
     work_hours = sum(
         hours_between(item["start_time"], item["end_time"])
@@ -888,23 +902,36 @@ def render_auth_page():
 
 
 def render_schedule(student):
-    st.subheader("Thêm hoạt động")
-    category = st.selectbox(
-        "Loại hoạt động",
-        ACTIVITY_TYPES,
-        key=f"activity_category_{student['student_id']}",
+    st.subheader("Thêm hoạt động mới")
+    category = st.pills(
+        "Chọn loại hoạt động",
+        ACTIVITY_FORM_CATEGORIES,
+        selection_mode="single",
+        default="Học tập",
+        required=True,
+        key=f"activity_category_pills_{student['student_id']}",
     )
+    recurring_key = f"activity_recurring_{student['student_id']}"
+    if category == "Học tập":
+        recurring = st.checkbox(
+            "Lịch học cố định mỗi tuần trong học kỳ",
+            key=recurring_key,
+        )
+    else:
+        st.session_state[recurring_key] = False
+        recurring = False
 
     with st.form("add_activity", clear_on_submit=True):
         title_label = (
             "Tên môn học / hoạt động"
-            if category in ("Học", RECURRING_ACTIVITY_TYPE)
+            if category == "Học tập"
             else "Tên hoạt động"
         )
-        title = st.text_input(title_label)
-        if category == RECURRING_ACTIVITY_TYPE:
+        title = st.text_input(title_label, placeholder="Nhập tên hoạt động")
+        date_time_columns = st.columns(3)
+        if recurring:
             weekday = WEEKDAY_LABELS.index(
-                st.selectbox(
+                date_time_columns[0].selectbox(
                     "Ngày học",
                     WEEKDAY_LABELS,
                     key=f"activity_weekday_{student['student_id']}",
@@ -912,18 +939,23 @@ def render_schedule(student):
             )
             activity_date = None
         else:
-            activity_date = st.date_input(
+            weekday = None
+            activity_date = date_time_columns[0].date_input(
                 "Ngày hoạt động",
                 key=f"activity_date_{student['student_id']}",
             )
-        time_columns = st.columns(2)
-        start = time_columns[0].time_input(
+        start = date_time_columns[1].time_input(
             "Bắt đầu", value=time(8, 0), step=timedelta(minutes=30)
         )
-        end = time_columns[1].time_input(
+        end = date_time_columns[2].time_input(
             "Kết thúc", value=time(9, 0), step=timedelta(minutes=30)
         )
-        submitted = st.form_submit_button("Thêm hoạt động")
+        submit_columns = st.columns([1.5, 1])
+        submitted = submit_columns[1].form_submit_button(
+            "Lưu hoạt động vào lịch",
+            type="primary",
+            width="stretch",
+        )
 
     if submitted:
         if not title.strip():
@@ -933,12 +965,17 @@ def render_schedule(student):
             st.error("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.")
             return
 
+        stored_category = (
+            RECURRING_ACTIVITY_TYPE
+            if recurring
+            else ACTIVITY_FORM_CATEGORY_MAP[category]
+        )
         semester_start = load_semester_start_date(student["student_id"])
-        if category == RECURRING_ACTIVITY_TYPE and semester_start is None:
+        if recurring and semester_start is None:
             st.error("Vui lòng thiết lập ngày bắt đầu tuần 1 của học kỳ trước.")
             return
 
-        if category == RECURRING_ACTIVITY_TYPE:
+        if recurring:
             week_one_weekday = semester_start.weekday()
             first_offset = (weekday - week_one_weekday) % 7
             occurrence_dates = [
@@ -952,9 +989,9 @@ def render_schedule(student):
             conflict = find_activity_conflict(
                 connection,
                 student["student_id"],
-                category,
+                stored_category,
                 activity_date,
-                weekday if category == RECURRING_ACTIVITY_TYPE else None,
+                weekday,
                 start.strftime("%H:%M"),
                 end.strftime("%H:%M"),
                 occurrence_dates,
@@ -977,7 +1014,7 @@ def render_schedule(student):
                     f"({conflict['start_time']}–{conflict['end_time']})."
                 )
                 return
-            if category == RECURRING_ACTIVITY_TYPE:
+            if recurring:
                 connection.execute(
                     """
                     INSERT INTO recurring_activities
@@ -989,7 +1026,7 @@ def render_schedule(student):
                         weekday,
                         start.strftime("%H:%M"),
                         end.strftime("%H:%M"),
-                        category,
+                        stored_category,
                         title.strip(),
                     ),
                 )
@@ -1005,11 +1042,11 @@ def render_schedule(student):
                         activity_date.isoformat(),
                         start.strftime("%H:%M"),
                         end.strftime("%H:%M"),
-                        category,
+                        stored_category,
                         title.strip(),
                     ),
                 )
-        if category == RECURRING_ACTIVITY_TYPE:
+        if recurring:
             st.success("Đã thêm thời khóa biểu cố định cho 19 tuần của học kỳ.")
         else:
             st.success("Đã thêm hoạt động vào lịch.")
@@ -1240,14 +1277,34 @@ def render_week_calendar(start_date, activities):
     st.markdown(calendar_html, unsafe_allow_html=True)
 
 
-def render_schedule_list(student, activities=None, start_date=None):
+def render_schedule_list(
+    student,
+    activities=None,
+    start_date=None,
+    reference_key=None,
+    reference_date=None,
+):
     if start_date is None:
         start_date = start_of_week(date.today())
+    if reference_key is None:
+        reference_key = f"reference_{student['student_id']}"
+    if reference_date is None:
+        reference_date = st.session_state.get(reference_key, date.today())
     if activities is None:
         activities = load_activities(
             student["student_id"], start_date, start_date + timedelta(days=6)
         )
-    st.subheader("Thời khóa biểu trong tuần")
+    controls = st.columns([0.6, 0.6, 3.8, 1], vertical_alignment="center")
+    if controls[0].button("‹", key=f"calendar_previous_{student['student_id']}"):
+        st.session_state[reference_key] = reference_date - timedelta(days=7)
+        st.rerun()
+    if controls[1].button("›", key=f"calendar_next_{student['student_id']}"):
+        st.session_state[reference_key] = reference_date + timedelta(days=7)
+        st.rerun()
+    controls[2].markdown("**Thời khóa biểu trong tuần**")
+    if controls[3].button("Tuần này", key=f"calendar_today_{student['student_id']}"):
+        st.session_state[reference_key] = date.today()
+        st.rerun()
     render_week_calendar(start_date, activities)
     if not activities:
         st.info("Chưa có hoạt động nào trong tuần.")
@@ -1579,17 +1636,6 @@ def render_student_page(students):
     reference_date = st.session_state.setdefault(reference_key, date.today())
     start_date = start_of_week(reference_date)
     end_date = start_date + timedelta(days=6)
-    controls = st.columns([0.6, 0.6, 3.8, 1], vertical_alignment="center")
-    if controls[0].button("‹", key=f"calendar_previous_{student['student_id']}"):
-        st.session_state[reference_key] = reference_date - timedelta(days=7)
-        st.rerun()
-    if controls[1].button("›", key=f"calendar_next_{student['student_id']}"):
-        st.session_state[reference_key] = reference_date + timedelta(days=7)
-        st.rerun()
-    controls[2].markdown("**Thời khóa biểu tuần**")
-    if controls[3].button("Tuần này", key=f"calendar_today_{student['student_id']}"):
-        st.session_state[reference_key] = date.today()
-        st.rerun()
 
     activities = load_activities(student["student_id"], start_date, end_date)
     today = date.today()
@@ -1603,25 +1649,32 @@ def render_student_page(students):
         if displayed_week is not None
         else "Ngoài học kỳ"
     )
-    st.caption(
-        f"Hôm nay: {WEEKDAY_LABELS[today.weekday()]}, {today:%d/%m/%Y} · "
+    st.markdown(
+        f"**Hôm nay: {WEEKDAY_LABELS[today.weekday()]}, {today:%d/%m/%Y} · "
         f"Tuần hiện tại: {current_week_label} · "
-        f"Đang xem: {displayed_week_label}"
+        f"Đang xem: {displayed_week_label}**"
     )
     status, study_hours, work_hours, total_hours, warnings = assess_student(
         student, activities
     )
 
-    st.caption(
-        f"Mã ngành: {student['major_code']} · GPA: {student['current_gpa']:.2f}/4.00"
+    st.markdown(
+        f"**Mã ngành: {student['major_code']} · "
+        f"GPA: {student['current_gpa']:.2f}/4.00**"
     )
     if student["learning_goal"]:
         st.caption(f"Mục tiêu: {student['learning_goal']}")
 
-    with st.expander("Thêm hoạt động"):
+    with st.container(border=True):
         render_schedule(student)
 
-    render_schedule_list(student, activities, start_date)
+    render_schedule_list(
+        student,
+        activities,
+        start_date,
+        reference_key,
+        reference_date,
+    )
 
     metric_columns = st.columns(3)
     metric_columns[0].metric("Tổng giờ đã lên lịch", f"{total_hours:.1f} giờ")
