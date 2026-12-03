@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -163,6 +164,71 @@ class StudentAssessmentTests(unittest.TestCase):
             }
 
         self.assertNotIn("accumulated_credits", columns)
+
+    def test_recurring_conflict_reports_single_activity_in_another_week(self):
+        semester_start = date(2026, 9, 7)
+        conflicting_date = date(2026, 9, 16)
+        occurrence_dates = [
+            semester_start + timedelta(days=2 + week * 7)
+            for week in range(19)
+        ]
+        with app.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO students (student_id, full_name, major_code)
+                VALUES ('S001', 'Sinh viên kiểm thử', 'CS')
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO activities
+                    (student_id, activity_date, start_time, end_time, category, title)
+                VALUES ('S001', ?, '07:30', '08:00', 'Làm thêm', 'Ca làm')
+                """,
+                (conflicting_date.isoformat(),),
+            )
+            conflict = app.find_activity_conflict(
+                connection,
+                "S001",
+                app.RECURRING_ACTIVITY_TYPE,
+                None,
+                2,
+                "06:45",
+                "09:00",
+                occurrence_dates,
+                semester_start,
+            )
+
+        self.assertEqual(conflict["activity_date"], conflicting_date.isoformat())
+        self.assertEqual(conflict["schedule_kind"], "single")
+        self.assertEqual(conflict["title"], "Ca làm")
+
+    def test_recurring_schedule_has_no_conflict_when_database_is_empty(self):
+        semester_start = date(2026, 9, 7)
+        occurrence_dates = [
+            semester_start + timedelta(days=2 + week * 7)
+            for week in range(19)
+        ]
+        with app.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO students (student_id, full_name, major_code)
+                VALUES ('S001', 'Sinh viên kiểm thử', 'CS')
+                """
+            )
+            conflict = app.find_activity_conflict(
+                connection,
+                "S001",
+                app.RECURRING_ACTIVITY_TYPE,
+                None,
+                2,
+                "06:45",
+                "09:00",
+                occurrence_dates,
+                semester_start,
+            )
+
+        self.assertIsNone(conflict)
 
     def test_student_registration_links_matching_existing_profile(self):
         with app.get_connection() as connection:

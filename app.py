@@ -428,6 +428,84 @@ def provision_advisor_from_secrets():
     return ensure_advisor_account(username, password)
 
 
+def find_activity_conflict(
+    connection,
+    student_id,
+    category,
+    activity_date,
+    weekday,
+    start_time,
+    end_time,
+    occurrence_dates,
+    semester_start,
+):
+    if category == RECURRING_ACTIVITY_TYPE:
+        conflict = connection.execute(
+            """
+            SELECT title, start_time, end_time, weekday,
+                NULL AS activity_date, 'recurring' AS schedule_kind
+            FROM recurring_activities
+            WHERE student_id = ? AND weekday = ?
+                AND start_time < ? AND end_time > ?
+            LIMIT 1
+            """,
+            (student_id, weekday, end_time, start_time),
+        ).fetchone()
+        if conflict:
+            return conflict
+
+        for occurrence_date in occurrence_dates:
+            conflict = connection.execute(
+                """
+                SELECT title, start_time, end_time, NULL AS weekday,
+                    activity_date, 'single' AS schedule_kind
+                FROM activities
+                WHERE student_id = ? AND activity_date = ?
+                    AND start_time < ? AND end_time > ?
+                LIMIT 1
+                """,
+                (student_id, occurrence_date.isoformat(), end_time, start_time),
+            ).fetchone()
+            if conflict:
+                return conflict
+        return None
+
+    conflict = connection.execute(
+        """
+        SELECT title, start_time, end_time, NULL AS weekday,
+            activity_date, 'single' AS schedule_kind
+        FROM activities
+        WHERE student_id = ? AND activity_date = ?
+            AND start_time < ? AND end_time > ?
+        LIMIT 1
+        """,
+        (student_id, activity_date.isoformat(), end_time, start_time),
+    ).fetchone()
+    if (
+        conflict
+        or semester_start is None
+        or semester_week_number(activity_date, semester_start) is None
+    ):
+        return conflict
+
+    return connection.execute(
+        """
+        SELECT title, start_time, end_time, weekday,
+            NULL AS activity_date, 'recurring' AS schedule_kind
+        FROM recurring_activities
+        WHERE student_id = ? AND weekday = ?
+            AND start_time < ? AND end_time > ?
+        LIMIT 1
+        """,
+        (
+            student_id,
+            activity_date.weekday(),
+            end_time,
+            start_time,
+        ),
+    ).fetchone()
+
+
 def load_activities(student_id, start_date=None, end_date=None):
     if start_date is None and end_date is None:
         start_date = start_of_week(date.today())
@@ -702,10 +780,6 @@ def render_auth_page():
             "Bạn có thể liên kết hồ sơ hiện có bằng MSSV và họ tên, "
             "hoặc tạo hồ sơ mới."
         )
-        st.warning(
-            "Liên kết hồ sơ hiện có chỉ đối chiếu MSSV và họ tên, "
-            "không xác minh danh tính qua bên ngoài."
-        )
         profile_mode = st.radio(
             "Hồ sơ sinh viên",
             ["Liên kết hồ sơ hiện có", "Tạo hồ sơ mới"],
@@ -875,77 +949,33 @@ def render_schedule(student):
             occurrence_dates = []
 
         with get_connection() as connection:
-            if category == RECURRING_ACTIVITY_TYPE:
-                conflict = connection.execute(
-                    """
-                    SELECT 1 FROM recurring_activities
-                    WHERE student_id = ? AND weekday = ?
-                        AND start_time < ? AND end_time > ?
-                    LIMIT 1
-                    """,
-                    (
-                        student["student_id"],
-                        weekday,
-                        end.strftime("%H:%M"),
-                        start.strftime("%H:%M"),
-                    ),
-                ).fetchone()
-                if not conflict:
-                    for occurrence_date in occurrence_dates:
-                        conflict = connection.execute(
-                            """
-                            SELECT 1 FROM activities
-                            WHERE student_id = ? AND activity_date = ?
-                                AND start_time < ? AND end_time > ?
-                            LIMIT 1
-                            """,
-                            (
-                                student["student_id"],
-                                occurrence_date.isoformat(),
-                                end.strftime("%H:%M"),
-                                start.strftime("%H:%M"),
-                            ),
-                        ).fetchone()
-                        if conflict:
-                            break
-            else:
-                conflict = connection.execute(
-                    """
-                    SELECT 1 FROM activities
-                    WHERE student_id = ? AND activity_date = ?
-                        AND start_time < ? AND end_time > ?
-                    LIMIT 1
-                    """,
-                    (
-                        student["student_id"],
-                        activity_date.isoformat(),
-                        end.strftime("%H:%M"),
-                        start.strftime("%H:%M"),
-                    ),
-                ).fetchone()
-                if (
-                    not conflict
-                    and semester_start is not None
-                    and 1
-                    <= (activity_date - semester_start).days // 7 + 1
-                    <= 19
-                ):
-                    conflict = connection.execute(
-                        """
-                        SELECT 1 FROM recurring_activities
-                        WHERE student_id = ? AND weekday = ?
-                            AND start_time < ? AND end_time > ?
-                        LIMIT 1
-                        """,
-                        (
-                            student["student_id"],
-                            activity_date.weekday(),
-                            end.strftime("%H:%M"),
-                            start.strftime("%H:%M"),
-                        ),
-                    ).fetchone()
+            conflict = find_activity_conflict(
+                connection,
+                student["student_id"],
+                category,
+                activity_date,
+                weekday if category == RECURRING_ACTIVITY_TYPE else None,
+                start.strftime("%H:%M"),
+                end.strftime("%H:%M"),
+                occurrence_dates,
+                semester_start,
+            )
             if conflict:
-                st.error("Hoạt động bị trùng giờ với một mục khác trong lịch.")
+                if conflict["schedule_kind"] == "recurring":
+                    conflict_when = (
+                        f"{WEEKDAY_LABELS[conflict['weekday']]} hằng tuần"
+                    )
+                else:
+                    conflict_date = date.fromisoformat(conflict["activity_date"])
+                    conflict_when = (
+                        f"{WEEKDAY_LABELS[conflict_date.weekday()]} "
+                        f"{conflict_date:%d/%m/%Y}"
+                    )
+                st.error(
+                    "Hoạt động bị trùng giờ với lịch "
+                    f"{conflict_when} "
+                    f"({conflict['start_time']}–{conflict['end_time']})."
+                )
                 return
             if category == RECURRING_ACTIVITY_TYPE:
                 connection.execute(
