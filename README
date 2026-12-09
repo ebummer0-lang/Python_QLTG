@@ -1,77 +1,150 @@
-CHỦ ĐỀ: TRANG WEB HỖ TRỢ SINH VIÊN QUẢN LÝ THỜI GIAN HỌC VÀ HOẠT ĐỘNG NGOÀI GIỜ
-Mục tiêu
-Giúp sinh viên lên kế hoạch học tập hợp lí trong một kì học.
-Tránh tình trạng điểm kém, trượt môn.
-Giúp cố vấn học tập dễ dàng theo dõi tình trạng của sinh viên
-Tích hợp kĩ năng lập trình đã học vào sản phẩm thực tế.
+# Quản lý thời gian học tập
 
-Chức năng
-Sinh viên đăng ký tài khoản (bao gồm tên, mssv, sinh viên năm mấy, số tín chỉ đã tích lũy, số tín chỉ không đạt)
-Nhập thời gian biểu (giờ học và hoạt động ngoài giờ học, GPA của kỳ học trước); có thể tham khảo danh mục học phần tại http://sis.hust.edu.vn/ModuleProgram/CourseLists.aspx.
-Sinh viên nhập tên môn học hoặc hoạt động trực tiếp khi lập lịch; không cần khai báo mã môn hay tạo danh mục môn học trong ứng dụng.
-Người học nhập số tín chỉ, ngày học và giờ làm thêm để so sánh với kết quả học tập kỳ trước.
-Trang web dựa trên số tín chỉ đã tích lũy, số tín chỉ nợ để gửi thông báo học tập cho sinh viên bị cảnh báo mức 1(không đạt 8 tín chỉ/kỳ học), mức 2(không đạt 16 tín chỉ/kỳ học), mức 3(không đạt tổng 24 tín chỉ tính từ khi bắt đầu thời gian học tập tại trường).
-Cố vấn học tập dựa trên phân tích của trang web để gửi gợi ý về việc sắp xếp thời gian cho sinh viên.
-Trang web đánh dấu sinh viên theo màu (VD: sinh viên có kết quả thấp mà dành thời gian nhiều->đỏ, thêm note sinh viên đã bị cảnh báo ở mức mấy trong phần giao diện của cố vấn học tập)
+Ứng dụng web dùng Streamlit giúp sinh viên lập kế hoạch học tập và hoạt động
+trong tuần, đồng thời giúp cố vấn học tập theo dõi tình trạng và gửi tin nhắn
+trao đổi.
 
+## Chức năng chính
 
+- Sinh viên đăng ký tài khoản, tạo hồ sơ mới hoặc liên kết hồ sơ có sẵn bằng
+  MSSV và họ tên.
+- Nhập tín chỉ, GPA, mục tiêu học tập và lịch học/hoạt động; hỗ trợ lịch học
+  cố định lặp trong 19 tuần của học kỳ.
+- Xem lịch tuần, thống kê thời gian, thông báo/gợi ý học tập và tin nhắn từ cố
+  vấn.
+- Cố vấn xem trạng thái sinh viên theo màu, mức cảnh báo tín chỉ, gợi ý trao
+  đổi và gửi tin nhắn.
+- Dữ liệu được lưu cục bộ bằng SQLite trong `student_planner.db`, cùng thư mục
+  với `app.py`.
 
-## Chạy ứng dụng Streamlit
+## Yêu cầu
 
-Yêu cầu Python 3.10 trở lên.
+- Python 3.10 trở lên.
+- pip.
+- Windows, macOS hoặc Linux.
+
+## Cài đặt
+
+Mở terminal tại thư mục dự án. Trên Windows PowerShell:
 
 ```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
+```
+
+Nếu lệnh `py` không có trên máy, thay dòng đầu bằng `python -m venv .venv`.
+Nếu PowerShell chặn kích hoạt môi trường ảo, có thể gọi trực tiếp
+`.\.venv\Scripts\python.exe` thay cho `python` trong các lệnh bên dưới.
+
+Trên macOS/Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+## Chạy ứng dụng
+
+Từ thư mục gốc của dự án, sau khi kích hoạt môi trường ảo:
+
+```bash
 python -m streamlit run app.py
 ```
 
-Sinh viên có thể đăng ký bằng cách liên kết hồ sơ hiện có qua MSSV và họ tên,
-hoặc tạo hồ sơ mới. Tài khoản sinh viên chỉ xem được hồ sơ của mình; mật
-khẩu được lưu bằng PBKDF2-HMAC-SHA256. Cố vấn không tự đăng ký công khai; tạo
-tài khoản cố vấn thủ công bằng lệnh sau rồi nhập tên đăng nhập và mật khẩu:
+Streamlit sẽ in địa chỉ ứng dụng lên terminal (thường là
+`http://localhost:8501`) và mở trình duyệt. Dừng ứng dụng bằng `Ctrl+C` trong
+terminal.
 
-```powershell
+### Tạo tài khoản sinh viên
+
+1. Mở thẻ **Đăng ký sinh viên**.
+2. Chọn **Tạo hồ sơ mới** để nhập thông tin cá nhân/học tập, hoặc
+   **Liên kết hồ sơ hiện có** nếu hồ sơ đã có trong cơ sở dữ liệu.
+3. Nhập MSSV, họ tên, mật khẩu tối thiểu 8 ký tự và xác nhận mật khẩu.
+4. Sau khi đăng ký, ứng dụng tự đăng nhập vào tài khoản sinh viên.
+
+MSSV được dùng làm tên đăng nhập sinh viên. Mật khẩu được lưu dưới dạng
+PBKDF2-HMAC-SHA256, không lưu dạng văn bản thuần.
+
+### Tạo tài khoản cố vấn
+
+Tài khoản cố vấn không có đăng ký công khai. Tạo tài khoản từ terminal:
+
+```bash
 python create_advisor.py
 ```
 
-Trên Streamlit Cloud, hãy thêm thông tin đăng nhập vào **App settings → Secrets**
-thay vì tải cơ sở dữ liệu cục bộ lên:
+Nhập tên đăng nhập, mật khẩu ít nhất 8 ký tự và xác nhận. Sau đó đăng nhập ở
+thẻ **Cố vấn học tập**. Không ghi mật khẩu thật vào mã nguồn hoặc README.
+
+Để tạo/cập nhật tài khoản cố vấn khi chạy trên Streamlit Cloud, khai báo trong
+**App settings → Secrets**:
 
 ```toml
 [advisor]
 username = "your-advisor-username"
-password = "a-password-of-at-least-8-characters"
+password = "a-private-password-of-at-least-8-characters"
 ```
 
-Ứng dụng sẽ tạo hoặc đồng bộ tài khoản cố vấn khi chạy. Giữ các giá trị này
-trong Streamlit Secrets, không đưa chúng lên GitHub. Khi triển khai thực tế,
-hãy dùng mật khẩu riêng và đủ mạnh.
-Chia sẻ mật khẩu với mentor qua kênh riêng, không ghi mật khẩu thật vào README.
+Giữ Secrets ở cấu hình riêng của dịch vụ, không commit lên GitHub.
 
-Sau khi đăng nhập, sinh viên chỉ thấy trang lập kế hoạch của mình; cố vấn thấy
-trang theo dõi tất cả sinh viên.
+## Dữ liệu mẫu để thử
 
-Ứng dụng cung cấp hai chế độ:
+Dữ liệu dưới đây chỉ là ví dụ giả lập, không được nạp tự động. Dùng giao diện
+đăng ký để tạo hồ sơ; nếu MSSV mẫu đã tồn tại trong cơ sở dữ liệu, hãy đổi
+thành một MSSV thử nghiệm khác.
 
-- **Sinh viên:** tạo hồ sơ bằng họ tên, MSSV, mã ngành; nhập tín chỉ, GPA,
-  mục tiêu học tập và thời gian biểu; có thể bấm nút bút cạnh bộ chọn hồ sơ để
-  cập nhật thông tin (MSSV được giữ cố định). Môn học trên giảng đường chỉ cần
-  nhập ngày học trong tuần và giờ bắt đầu/kết thúc; lịch được lặp từ tuần 1 đến tuần 19
-  tính theo ngày bắt đầu tuần 1 đã thiết lập (mặc định 07/09/2026). Các hoạt
-  động khác vẫn nhập theo ngày. Lịch tuần hiển thị ngày cụ thể, ngày hiện tại
-  và số tuần học; có thể đọc tin nhắn từ cố vấn, xem thống kê, chỉnh sửa hoặc xóa
-  hoạt động và lịch học cố định.
-- **Cố vấn học tập:** xem bảng tổng hợp lịch tuần của sinh viên, trạng thái màu
-  và các gợi ý trao đổi dựa trên GPA, tín chỉ và thời gian đã nhập; soạn, gửi và
-  xem lại tin nhắn gợi ý trao đổi với từng sinh viên.
+| Trường | Giá trị minh họa |
+| --- | --- |
+| Họ và tên | Nguyễn Minh An |
+| MSSV | DEMO001 |
+| Mã ngành | CNTT |
+| Tín chỉ đăng ký trong kỳ | 18 |
+| Tín chỉ không đạt trong kỳ | 0 |
+| Tổng tín chỉ không đạt từ đầu khóa | 0 |
+| GPA hiện tại | 2.80 |
+| GPA mục tiêu | 3.20 |
+| Mục tiêu học tập | Hoàn thành các môn đúng tiến độ |
+| Mật khẩu | Tự đặt mật khẩu thử nghiệm, tối thiểu 8 ký tự |
 
-Dashboard hiển thị biểu mẫu thêm hoạt động, các chỉ số tổng quan, lịch tuần dạng
-lưới theo giờ từ **thứ Hai đến Chủ nhật**, cùng biểu đồ phân bổ thời gian. Hoạt
-động được chọn theo bốn loại **Học**, **Học trên giảng đường**, **Hoạt động
-ngoài giờ** và **Làm thêm**.
+Sau khi đăng nhập sinh viên, thêm lịch học cố định bằng cách chọn **Học tập**,
+bật **Lịch học cố định mỗi tuần trong học kỳ**, rồi lần lượt nhập:
 
-Dữ liệu được lưu trong `student_planner.db` cùng thư mục với `app.py`.
-Đây là bản mẫu học tập: việc liên kết hồ sơ hiện có chỉ dựa trên MSSV và họ tên,
-không xác minh danh tính qua hệ thống bên ngoài; việc đánh giá cũng dựa trên dữ
-liệu do người dùng nhập. Khi triển khai trên dịch vụ cloud, cần dùng cơ sở dữ
-liệu bền vững riêng nếu muốn giữ lịch và tin nhắn qua các lần khởi động lại ứng dụng.
+| Ngày | Thời gian | Tên môn học |
+| --- | --- | --- |
+| Thứ 2 | 08:00–10:00 | Đại số tuyến tính |
+| Thứ 4 | 13:30–15:30 | Lập trình Python |
+| Thứ 6 | 09:00–11:00 | Cấu trúc dữ liệu |
+
+Ngày bắt đầu tuần 1 mặc định là **07/09/2026** và lịch cố định lặp trong 19
+tuần. Có thể chỉnh ngày bắt đầu tại mục **Thiết lập học kỳ**. Để thử các loại
+khác, chọn **Làm thêm**, **Ngoại khóa** hoặc **Cá nhân**, nhập tên, ngày và giờ
+rồi lưu vào lịch. Các hoạt động một lần được gắn với ngày cụ thể; lịch học cố
+định được gắn với thứ trong tuần.
+
+## Kiểm thử
+
+Các kiểm thử dùng `unittest` có sẵn trong Python; chạy từ thư mục gốc:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Các kiểm thử sử dụng cơ sở dữ liệu tạm riêng, bao gồm kiểm tra mức cảnh báo,
+đánh giá trạng thái, lịch trùng, đăng ký/đăng nhập, và thiết lập tài khoản cố
+vấn. Không cần xóa hoặc sửa `student_planner.db` để chạy kiểm thử.
+
+## Lưu ý dữ liệu và bảo mật
+
+- Không chia sẻ cơ sở dữ liệu có thông tin sinh viên. Hãy sao lưu
+  `student_planner.db` trước khi di chuyển hoặc thay đổi dữ liệu.
+- Liên kết hồ sơ hiện có chỉ đối chiếu MSSV và họ tên, không xác minh danh tính
+  qua hệ thống bên ngoài.
+- Cảnh báo và gợi ý chỉ dựa trên dữ liệu người dùng nhập; không thay thế tư vấn
+  chính thức của nhà trường.
+- Khi triển khai lên dịch vụ cloud, dùng nơi lưu trữ bền vững riêng nếu cần
+  giữ dữ liệu sau khi ứng dụng khởi động lại.
